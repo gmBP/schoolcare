@@ -45,3 +45,20 @@ const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มี�
 /** '2026-12-24...' เป็น '24 ธันวาคม 2569' */
 const thaiDate = (iso) => (iso ? Number(iso.slice(8, 10)) + ' ' + MONTHS[Number(iso.slice(5, 7)) - 1] + ' ' + (Number(iso.slice(0, 4)) + 543) : '');
 const repairTag = (status) => `<span class="tag ${{ ซ่อมเสร็จ: '', อนุมัติแล้ว: '', ไม่อนุมัติ: 'bad', ยกเลิก: 'off' }[status] ?? 'wait'}">${esc(status)}</span>`;
+
+/** ป้ายบอกว่าใครกำลังใช้ระบบ สีตามสายงาน มีข้อความกำกับเสมอ */
+function showWho(name, role, tone, duty) {
+  const box = $('#who');
+  box.textContent = '';
+  box.className = name ? 'who ' + (tone || '') : '';
+  document.querySelector('header').className = name && tone ? tone : '';
+  if (!name) return;
+  // อักษรย่อ: ตัดคำนำหน้าและสระนำ เอาพยัญชนะตัวแรกของชื่อและสกุล
+  const initials = name.replace(/^(นางสาว|นาง|นาย)\s*/, '').split(/\s+/).slice(0, 2).map((w) => w.replace(/^[เแโใไ]/, '').charAt(0)).join('');
+  const add = (parent, tag, cls, text) => { const el = parent.appendChild(document.createElement(tag)); el.className = cls; el.textContent = text; return el; };
+  add(box, 'i', 'avatar', initials).setAttribute('aria-hidden', 'true');
+  const text = add(box, 'span', 'who-text', '');
+  add(text, 'b', '', name);
+  add(text, 'small', '', role);
+  if (duty) add(text, 'em', '', duty);
+}

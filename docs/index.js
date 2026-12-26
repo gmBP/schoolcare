@@ -19,7 +19,7 @@ function show(next) {
   $('#user').hidden = !!user;
   $('nav').hidden = $('#change').hidden = !user;
   $('#staffLink').hidden = !!user;
-  $('#who').textContent = user ? user.name : '';
+  showWho(user ? user.name : '', 'ผู้แจ้งซ่อม', 'tone-all');
   $('.hero').hidden = !user || view !== 'home';
   form.hidden = !user || view !== 'report';
   $('#mine').hidden = !user || view === 'report';

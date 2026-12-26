@@ -21,7 +21,15 @@ nav button.on,nav button.on:hover{background:#fff1e6;color:var(--od);font-weight
 nav svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .me{display:flex;align-items:center;gap:10px;font-size:14px;margin-left:auto;flex:none}
 nav:not([hidden])+.me{margin-left:0}
-.me span{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who{display:flex;align-items:center;gap:8px;min-width:0;--tone:#374151;--tint:#f3f4f6}
+.tone-building{--tone:#085041;--tint:#e1f5ee}.tone-asset{--tone:#0c447c;--tint:#e6f1fb}.tone-all{--tone:#374151;--tint:#f3f4f6}
+header.tone-building,header.tone-asset,header.tone-all{border-top:3px solid var(--tone)}
+.avatar{flex:none;width:36px;height:36px;border-radius:50%;background:var(--tint);color:var(--tone);display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:600;font-size:13px}
+.who-text{display:flex;flex-direction:column;align-items:flex-start;line-height:1.3;min-width:0;max-width:190px}
+.who-text b,.who-text small,.who-text em{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who-text b{font-size:13.5px;font-weight:600}
+.who-text em{font-size:11px;font-style:normal;color:var(--mute)}
+.who-text small{font-size:11px;padding:0 6px;border-radius:6px;background:var(--tint);color:var(--tone)}
 .me button,.me .button{background:#fff;color:var(--c);border-color:#d1d5db;border-radius:99px;min-height:40px;padding:6px 14px;white-space:nowrap}
 /* แบนเนอร์เลื่อนขึ้นไปอยู่ใต้แถบบน ภาพอยู่ขวาและจางเข้าหาสีพื้น */
 :root{--bar:72px;--pic:min(72vw,1500px)}
@@ -77,7 +85,8 @@ th{color:var(--mute);font-weight:500;font-size:.82rem}
 #msg{max-width:1088px;margin:12px auto 0;padding:10px 14px;border-radius:10px;background:#e7f4ec;color:var(--ok)}
 #msg.bad{background:#fde9e7;color:var(--bad)}
 details summary{cursor:pointer;color:var(--od);margin-bottom:10px}
-@media(max-width:1160px){nav{gap:0}nav button{padding:8px 10px;gap:6px}.me span{display:none}}
+@media(max-width:1160px){nav{gap:0}nav button{padding:8px 10px;gap:6px}.who-text{max-width:120px}}
+@media(min-width:941px) and (max-width:1100px){.brand span{display:none}nav svg{display:none}nav button{padding:8px 8px}}
 @media(max-width:940px){
   :root{--bar:64px;--pic:100vw}
   .in,main{padding-inline:16px}
@@ -85,7 +94,9 @@ details summary{cursor:pointer;color:var(--od);margin-bottom:10px}
   header .in{min-height:var(--bar)}
   .brand{flex:0 1 auto}.brand span{display:none}
   .logo{height:42px;width:46px}
-  .me{margin-left:auto!important}
+  .me{margin-left:auto!important;flex:1 1 0;min-width:0;justify-content:flex-end;gap:8px}
+  .brand{display:none}
+  .who-text{max-width:none}
   header .me button,header .me .button{background:#fff}
   /* แถบลอย ปุ่มที่เลือกขยายเป็นแคปซูล ปุ่มอื่นมีชื่อเล็กใต้ไอคอน */
   nav{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:520px;margin:0 auto!important;gap:2px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:24px;box-shadow:0 10px 30px #11182733;z-index:6}
@@ -105,7 +116,6 @@ details summary{cursor:pointer;color:var(--od);margin-bottom:10px}
   .hero:has(.kpis:not(:empty)) .banner{bottom:102px}
   .kpi{min-height:84px;padding:10px 8px}
   .kpi b{font-size:24px}.kpi span{font-size:12.5px}
-  #who{display:none}
   body:has(nav:not([hidden])) main{padding-bottom:110px}
 }
 #results td:first-child{white-space:nowrap}

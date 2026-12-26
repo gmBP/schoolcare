@@ -45,14 +45,14 @@ function signedOut() {
   $('.hero').hidden = true;
   $('#ask').hidden = !!demo;
   $('#demoLogin').hidden = !demo;
-  $('#who').textContent = '';
+  showWho('');
 }
 
 async function start() {
   db = await call_('staffLoad');
   $('#ask').hidden = $('#verify').hidden = $('#back').hidden = $('#demoLogin').hidden = true;
   $('nav').hidden = $('#signout').hidden = false;
-  $('#who').textContent = db.me.name;
+  setWho();
   repairFilter = 'pending';
   allAreas = false;
   setMenu();
@@ -134,6 +134,16 @@ const TITLES = { home: 'ภาพรวม', repairs: 'งานซ่อมแ�
 const isTech = () => db.me.role === 'ช่าง';
 const canSetUp = () => db.me.owner || ['หัวหน้างาน', 'เจ้าหน้าที่'].includes(db.me.role);
 
+/** อาคารหรือห้องที่ได้รับมอบหมายในปีงบนี้ */
+const myDuties = () => db.duties.filter((d) => d.email === db.me.email && d.fy === String(db.fy))
+  .map((d) => buildingName(d.buildingId) + (d.room ? ' ห้อง ' + d.room : ''));
+
+function setWho() {
+  const list = myDuties();
+  const duty = list.length ? 'ดูแล ' + list[0] + (list.length > 1 ? ' และอีก ' + (list.length - 1) + ' แห่ง' : '') : '';
+  showWho(db.me.name, db.me.role + ' · ' + db.me.area, { อาคารสถานที่: 'tone-building', พัสดุ: 'tone-asset' }[db.me.area] || 'tone-all', duty);
+}
+
 function setMenu() {
   document.querySelectorAll('nav button').forEach((b) => {
     const k = b.dataset.go;
@@ -147,10 +157,11 @@ function setMenu() {
 function go(next) {
   page = isTech() && next.name === 'repairs' ? { name: 'home' } : next;
   message('');
+  setWho();
   // แบนเนอร์ผสานเมนูเฉพาะหน้าภาพรวม หน้าอื่นใช้แถบเมนูทึบ
   $('.hero').hidden = page.name !== 'home';
-  $('#heroTitle').textContent = 'ดูแลอาคารและครุภัณฑ์ ปีงบ ' + db.fy;
-  $('#heroText').textContent = db.me.role + ' · ' + db.me.area;
+  $('#heroTitle').textContent = 'สวัสดี ' + db.me.name;
+  $('#heroText').textContent = [db.me.role + ' · ' + db.me.area, myDuties().length && 'ดูแล ' + myDuties().join(', '), 'ปีงบ ' + db.fy].filter(Boolean).join(' · ');
   const tab = { repair: isTech() ? 'home' : 'repairs', memo: isTech() ? 'home' : 'repairs', building: 'buildings', asset: 'assets', receive: 'assets' }[page.name] || page.name;
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.go === tab));
   document.title = TITLES[page.name] + ' · School Care';
@@ -275,7 +286,7 @@ const VIEWS = {
   },
 
   settings() {
-    const account = canSetUp() ? '' : `<div class="card"><h2>บัญชีของฉัน</h2><table><tbody>${[['ชื่อ', db.me.name], ['ตำแหน่งในระบบ', db.me.role], ['สายงาน', db.me.area], ['อีเมล', db.me.email]]
+    const account = canSetUp() ? '' : `<div class="card"><h2>บัญชีของฉัน</h2><table><tbody>${[['ชื่อ', db.me.name], ['ตำแหน่งในระบบ', db.me.role], ['สายงาน', db.me.area], ['ที่ได้รับมอบหมาย', myDuties().join(', ') || '-'], ['อีเมล', db.me.email]]
       .map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div>`;
     const password = `
       <div class="card"${demo ? ' hidden' : ''}><h2>รหัสผ่านของฉัน</h2><form data-password><div class="fields">
