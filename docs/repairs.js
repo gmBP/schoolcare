@@ -27,11 +27,10 @@ VIEWS.repair = () => {
     ['สาเหตุ', r.opinion], ['บันทึกการซ่อม', r.workNote], ['ค่าใช้จ่ายจริง (บาท)', r.cost && Number(r.cost).toLocaleString('th-TH')]];
   const form = (action, html, button) => `<form data-action="${action}" data-no="${esc(r.no)}"><div class="fields">${html}</div><button class="primary">${button}</button></form>`;
   $('#view').innerHTML = `
-    <div class="card"><div class="row"><div><h1>${esc(r.no)}</h1><p>${repairTag(r.status)}</p></div><div><button data-go="repairs">กลับไปรายการ</button> <button class="primary" data-memo>ดูและพิมพ์บันทึก ${KIND[r.kind].code}</button></div></div>
-      <table><tbody>${facts.filter((f) => f[1]).map((f) => `<tr><th>${f[0]}</th><td>${esc(f[1])}</td></tr>`).join('')}</tbody></table>
-      ${table(['รายการ', r.kind === 'asset' ? 'เลขครุภัณฑ์' : 'จุดที่ชำรุด', 'อาการ / ความเสียหาย'], r.items.map((x) => `<tr><td>${esc(x.name)}</td>
-        <td>${x.id ? `<button class="link" data-asset="${esc(x.id)}">${esc(x.code)}</button>` : esc(x.point || 'ยังไม่มีในทะเบียน')}</td><td>${esc(x.symptom)}</td></tr>`))}
-      <div id="photos" class="photos"></div></div>
+    <div class="card row"><div><h1>${esc(r.no)}</h1><p>${repairTag(r.status)}</p></div><div><button data-go="repairs">กลับไปรายการ</button> <button class="primary" data-memo>ดูและพิมพ์บันทึก ${KIND[r.kind].code}</button></div></div>
+    ${cols('c3', `<div class="card"><h2>ข้อมูลที่แจ้ง</h2><table><tbody>${facts.filter((f) => f[1]).map((f) => `<tr><th>${f[0]}</th><td>${esc(f[1])}</td></tr>`).join('')}</tbody></table>
+      ${table(['รายการ', 'อาการ / ความเสียหาย'], r.items.map((x) => `<tr><td>${esc(x.name)}<br>${x.id ? `<button class="link" data-asset="${esc(x.id)}">${esc(x.code)}</button>` : `<span class="mute">${esc(x.point || 'ยังไม่มีในทะเบียน')}</span>`}</td><td>${esc(x.symptom)}</td></tr>`))}
+      <div id="photos" class="photos"></div></div>`, `
     ${canEdit && open ? `<div class="card"><h2>ความเห็นเจ้าหน้าที่ (พิมพ์ในบันทึก)</h2>${form('planRepair', `
         ${select('method', 'วิธีดำเนินการ', db.lists.methods, r.method, 'เลือก', 'required')}${input('estimate', 'ประมาณการค่าใช้จ่าย (บาท)', r.estimate, 'inputmode="decimal"')}${input('opinion', 'สาเหตุ', r.opinion)}`, 'บันทึกความเห็น')}</div>` : ''}
     <div class="card"><h2>ลำดับลงนาม</h2><ol class="steps">${r.steps.map((s, i) => `<li class="${s.result || (i === next ? 'now' : '')}"><b>${esc(s.role)}</b> ${esc(s.name)}
@@ -41,8 +40,8 @@ VIEWS.repair = () => {
       ${canEdit && r.steps.some((s) => s.result) && !['กำลังซ่อม', 'ซ่อมเสร็จ', 'ยกเลิก'].includes(r.status) ? '<p><button class="link danger" data-undo>ยกเลิกผลขั้นล่าสุด (กดผิด)</button></p>' : ''}
       ${canEdit && open ? `<details><summary>ยกเลิกคำแจ้งนี้</summary>${form('cancelRepair', input('reason', 'เหตุผล', '', 'required'), 'ยกเลิกคำแจ้ง')}</details>` : ''}</div>
     ${canWork && ['อนุมัติแล้ว', 'กำลังซ่อม'].includes(r.status) ? `<div class="card"><h2>บันทึกงานช่าง</h2>${form('workRepair', `
-        ${select('done', 'สถานะงาน', [['no', 'กำลังซ่อม'], ['yes', 'ซ่อมเสร็จ']], 'no')}${input('workNote', 'บันทึกการซ่อม', r.workNote)}${input('cost', 'ค่าใช้จ่ายจริง (บาท)', r.cost, 'inputmode="decimal"')}`, 'บันทึกงาน')}</div>` : ''}
-    <div class="card"><h2>ประวัติ</h2>${table(['เวลา', 'รายการ', 'รายละเอียด', 'ผู้ทำรายการ'], history.map((h) => `<tr><td>${esc(h.at)}</td><td>${esc(h.action)}</td><td>${esc(h.detail)}</td><td>${esc(personName(h.who))}</td></tr>`))}</div>`;
+        ${select('done', 'สถานะงาน', [['no', 'กำลังซ่อม'], ['yes', 'ซ่อมเสร็จ']], 'no')}${input('workNote', 'บันทึกการซ่อม', r.workNote)}${input('cost', 'ค่าใช้จ่ายจริง (บาท)', r.cost, 'inputmode="decimal"')}`, 'บันทึกงาน')}</div>` : ''}`, `
+    <div class="card"><h2>ประวัติ</h2>${timeline(history)}</div>`)}`;
   loadPhotos(r);
 };
 
@@ -120,7 +119,7 @@ VIEWS.memo = () => {
 const signerRow = (s) => `<div class="signer fields">${input('role', 'ขั้น', s.role, 'required')}${input('name', 'ชื่อ-สกุลที่พิมพ์ใต้ลายเซ็น', s.name)}${input('title', 'ตำแหน่ง', s.title)}
   <div><button type="button" data-up>เลื่อนขึ้น</button> <button type="button" class="danger" data-drop>เอาออก</button></div></div>`;
 const signerCards = () => Object.keys(KIND).filter((kind) => db.me.manageSigners[kind]).map((kind) => `<div class="card"><h2>ลำดับลงนาม ${KIND[kind].code} ${KIND[kind].label}</h2>
-  <p class="mute">ผู้แจ้งเป็นขั้นแรกเสมอ การแก้มีผลกับคำแจ้งใหม่</p><form data-signers="${kind}"><div>${db.signers[kind].map(signerRow).join('')}</div><p><button type="button" data-addstep>เพิ่มขั้น</button></p><button class="primary">บันทึกลำดับ</button></form></div>`).join('');
+  <p class="mute">ผู้แจ้งเป็นขั้นแรกเสมอ การแก้มีผลกับคำแจ้งใหม่</p><form data-signers="${kind}"><div>${db.signers[kind].map(signerRow).join('')}</div><p><button type="button" data-addstep>เพิ่มขั้น</button></p><button class="primary">บันทึกลำดับ</button></form></div>`);
 
 /** ปุ่มของหน้างานซ่อม คืน true ถ้าจัดการแล้ว */
 function repairClick(b, d) {

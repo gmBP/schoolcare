@@ -115,6 +115,11 @@ const buildingList = () => db.buildings.map((b) => [b.id, b.name]);
 const roomsOf = (id) => db.rooms.filter((r) => r.buildingId === id).sort((a, b) => a.number.localeCompare(b.number, 'th', { numeric: true }));
 const roomList = (id) => roomsOf(id).map((r) => [r.number, r.number + ' ' + r.name]);
 const personName = (email) => (db.people.find((p) => p.email === email) || { name: email }).name;
+/** คอลัมน์บนจอกว้างตามต้นแบบ จอแคบเรียงลงมา */
+const cols = (kind, ...list) => `<div class="cols ${kind}">${list.map((x) => `<div class="col">${x}</div>`).join('')}</div>`;
+/** ประวัติแบบรายการ อ่านได้ในคอลัมน์แคบ */
+const timeline = (history) => history.map((h) => `<div class="item"><div class="row"><b>${esc(h.action)}</b><span class="mute">${esc(h.at.slice(0, 16))}</span></div>
+  <div>${esc(h.detail)}</div><div class="mute">${esc(personName(h.who))}</div></div>`).join('') || '<p class="mute">ยังไม่มีข้อมูล</p>';
 const json = (s) => { try { return JSON.parse(s) || {}; } catch (e) { return {}; } };
 
 const STRUCTURE = ['ฐานราก', 'เสาและคาน', 'พื้น', 'ผนัง', 'โครงหลังคา', 'วัสดุมุง', 'ฝ้าเพดาน', 'บันได'];
@@ -145,10 +150,10 @@ const VIEWS = {
     const pending = db.repairs.filter((r) => PENDING.includes(r.status));
     $('#kpis').innerHTML = [[pending.length, 'งานซ่อมค้าง'], [pending.filter((r) => r.urgency === 'เร่งด่วน').length, 'เร่งด่วน', 'warn'], [total.total, 'ครุภัณฑ์'], [total.bad, 'สภาพไม่ปกติ', 'warn']]
       .map(([n, label, kind]) => `<div class="kpi ${kind || ''}"><b>${n.toLocaleString('th-TH')}</b><span>${label}</span></div>`).join('');
-    $('#view').innerHTML = `
-      <div class="card"><div class="row"><h2>งานซ่อมที่รอดำเนินการ</h2><button data-go="repairs">ดูทั้งหมด</button></div>${repairRows(pending.slice(0, 5))}</div>
+    $('#view').innerHTML = cols('c2', `
+      <div class="card"><div class="row"><h2>งานซ่อมที่รอดำเนินการ</h2><button data-go="repairs">ดูทั้งหมด</button></div>${repairRows(pending.slice(0, 5))}</div>`, `
       <div class="card"><h2>ความรับผิดชอบของฉัน ปีงบ ${db.fy}</h2>
-      ${table(['อาคาร', 'ห้อง', 'รับผิดชอบตาม'], mine.map((d) => `<tr><td><button class="link" data-building="${esc(d.buildingId)}">${esc(buildingName(d.buildingId))}</button></td><td>${esc(d.room || 'ทั้งอาคาร')}</td><td>${esc(d.basis + ' ' + d.unit)}</td></tr>`))}</div>`;
+      ${table(['อาคาร', 'ห้อง', 'รับผิดชอบตาม'], mine.map((d) => `<tr><td><button class="link" data-building="${esc(d.buildingId)}">${esc(buildingName(d.buildingId))}</button></td><td>${esc(d.room || 'ทั้งอาคาร')}</td><td>${esc(d.basis + ' ' + d.unit)}</td></tr>`))}</div>`);
   },
 
   buildings() {
@@ -170,19 +175,20 @@ const VIEWS = {
     const rows = (o) => Object.entries(json(o)).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`);
     const duties = db.duties.filter((d) => d.buildingId === b.id && d.fy === String(db.fy));
     $('#view').innerHTML = `
-      <div class="card"><div class="row"><h1>${esc(b.name)}</h1><div>
+      <div class="card row"><h1>${esc(b.name)}</h1><div>
         <button data-assets="${esc(b.id)}">ครุภัณฑ์ในอาคาร</button> ${db.me.editBuildings ? '<button class="primary" data-edit="building">แก้ไข</button>' : ''}</div></div>
-        <div class="scroll"><table><tbody>${facts.filter((f) => f[1]).map((f) => `<tr><th>${f[0]}</th><td>${esc(f[1])}</td></tr>`).join('')}</tbody></table></div></div>
-      ${['structure', 'systems'].map((k) => (rows(b[k]).length ? `<div class="card"><h2>${k === 'structure' ? 'โครงสร้างและวัสดุ' : 'ระบบประกอบอาคาร'}</h2><table><tbody>${rows(b[k]).join('')}</tbody></table></div>` : '')).join('')}
       <div id="form"></div>
-      <div class="card"><div class="row"><h2>ห้อง</h2>${db.me.editBuildings ? '<button data-edit="room">เพิ่มห้อง</button>' : ''}</div>
-        ${table(['เลขห้อง', 'ชื่อห้อง', 'ชั้น', 'หน่วยงานที่ใช้', ''], roomsOf(b.id).map((r) => `<tr><td><button class="link" data-assets="${esc(b.id)}" data-room="${esc(r.number)}">${esc(r.number)}</button></td><td>${esc(r.name)}</td><td>${esc(r.floor)}</td><td>${esc(r.unit)}</td><td>${db.me.editBuildings ? `<button class="link" data-edit="room" data-id="${esc(r.id)}">แก้ไข</button>` : ''}</td></tr>`))}</div>
+      ${cols('c3', `<div class="card"><h2>ข้อมูลอาคาร</h2>
+        <div class="scroll"><table><tbody>${facts.filter((f) => f[1]).map((f) => `<tr><th>${f[0]}</th><td>${esc(f[1])}</td></tr>`).join('')}</tbody></table></div></div>`, `
+      ${['structure', 'systems'].map((k) => (rows(b[k]).length ? `<div class="card"><h2>${k === 'structure' ? 'โครงสร้างและวัสดุ' : 'ระบบประกอบอาคาร'}</h2><table><tbody>${rows(b[k]).join('')}</tbody></table></div>` : '')).join('')}
       <div class="card"><h2>ผู้รับผิดชอบ ปีงบ ${db.fy}</h2>
-        ${table(['ห้อง', 'ผู้รับผิดชอบ', 'รับผิดชอบตาม', ''], duties.map((d) => `<tr><td>${esc(d.room || 'ทั้งอาคาร')}</td><td>${esc(personName(d.email))}</td><td>${esc(d.basis + ' ' + d.unit)}</td><td>${db.me.manageDuties ? `<button class="link danger" data-unduty="${esc(d.id)}">ยกเลิก</button>` : ''}</td></tr>`))}
+        ${table(['ห้อง', 'ผู้รับผิดชอบ', ''], duties.map((d) => `<tr><td>${esc(d.room || 'ทั้งอาคาร')}</td><td>${esc(personName(d.email))}<br><span class="mute">${esc(d.basis + ' ' + d.unit)}</span></td><td>${db.me.manageDuties ? `<button class="link danger" data-unduty="${esc(d.id)}">ยกเลิก</button>` : ''}</td></tr>`))}
         ${db.me.manageDuties ? `<details><summary>มอบหมายผู้รับผิดชอบ</summary><form data-action="saveDuty"><input type="hidden" name="buildingId" value="${esc(b.id)}"><div class="fields">
           ${input('fy', 'ปีงบประมาณ', db.fy, 'required')}${select('room', 'ห้อง', roomList(b.id), '', 'ทั้งอาคาร')}${select('email', 'ผู้รับผิดชอบ', db.people.map((p) => [p.email, p.name]), '', 'เลือก', 'required')}
           ${select('basis', 'รับผิดชอบตาม', db.lists.basis, '', 'เลือก', 'required')}${input('unit', 'ชื่อกลุ่มสาระหรือกลุ่มงาน', '')}</div>
-          <p class="mute">เลือกได้เฉพาะคนที่เพิ่มไว้ในเมนูตั้งค่า</p><button class="primary">มอบหมาย</button></form></details>` : ''}</div>`;
+          <p class="mute">เลือกได้เฉพาะคนที่เพิ่มไว้ในเมนูตั้งค่า</p><button class="primary">มอบหมาย</button></form></details>` : ''}</div>`, `
+      <div class="card"><div class="row"><h2>ห้อง</h2>${db.me.editBuildings ? '<button data-edit="room">เพิ่มห้อง</button>' : ''}</div>
+        ${table(['ห้อง', 'ชื่อห้อง', ''], roomsOf(b.id).map((r) => `<tr><td><button class="link" data-assets="${esc(b.id)}" data-room="${esc(r.number)}">${esc(r.number)}</button></td><td>${esc(r.name)}<br><span class="mute">${esc([r.floor && 'ชั้น ' + r.floor, r.unit].filter(Boolean).join(' · '))}</span></td><td>${db.me.editBuildings ? `<button class="link" data-edit="room" data-id="${esc(r.id)}">แก้ไข</button>` : ''}</td></tr>`))}</div>`)}`;
   },
 
   assets() {
@@ -208,40 +214,40 @@ const VIEWS = {
       ['ราคา (บาท)', a.price && Number(a.price).toLocaleString('th-TH')], ['วันที่ได้มา', a.acquired], ['อายุใช้งาน (ปี)', a.life],
       ['มูลค่าสุทธิโดยประมาณ (บาท)', a.net && Number(a.net).toLocaleString('th-TH')], ['หน่วยงาน', a.department], ['ผู้ใช้', a.keeper], ['หมายเหตุ', a.note]];
     $('#view').innerHTML = `
-      <div class="card"><div class="row"><div><h1>${esc(a.name)}</h1><p>${esc(a.code || '(ไม่มีเลข)')} ${tag(a.status)}</p></div><button data-go="assets">กลับไปรายการ</button></div>
-        <table><tbody>${facts.filter((f) => f[1]).map((f) => `<tr><th>${f[0]}</th><td>${esc(f[1])}</td></tr>`).join('')}</tbody></table></div>
-      ${db.me.editAssets ? `<div class="card"><details><summary>แก้ข้อมูลและสภาพ</summary><form data-action="saveAsset"><input type="hidden" name="id" value="${esc(a.id)}"><div class="fields">
+      <div class="card row"><div><h1>${esc(a.name)}</h1><p>${esc(a.code || '(ไม่มีเลข)')} ${tag(a.status)}</p></div><button data-go="assets">กลับไปรายการ</button></div>
+      ${cols(db.me.editAssets ? 'c3' : 'half', `<div class="card"><h2>ข้อมูลครุภัณฑ์</h2><table><tbody>${facts.filter((f) => f[1]).map((f) => `<tr><th>${f[0]}</th><td>${esc(f[1])}</td></tr>`).join('')}</tbody></table></div>`,
+      ...(db.me.editAssets ? [`<div class="card"><h2>จัดการ</h2><details><summary>แก้ข้อมูลและสภาพ</summary><form data-action="saveAsset"><input type="hidden" name="id" value="${esc(a.id)}"><div class="fields">
           ${input('name', 'ชื่อครุภัณฑ์', a.name, 'required')}${select('status', 'สภาพ', db.lists.statuses, a.status)}${input('unit', 'หน่วยนับ', a.unit)}${input('price', 'ราคา (บาท)', a.price, 'inputmode="decimal"')}
           ${input('acquired', 'วันที่ได้มา', a.acquired, 'type="date"')}${input('life', 'อายุใช้งาน (ปี)', a.life, 'inputmode="numeric"')}${input('department', 'หน่วยงาน', a.department)}${input('keeper', 'ผู้ใช้', a.keeper)}${input('note', 'หมายเหตุ', a.note)}
         </div><button class="primary">บันทึก</button></form></details>
         <details><summary>ย้ายห้อง (เลขครุภัณฑ์คงเดิม)</summary><form data-action="moveAsset"><input type="hidden" name="id" value="${esc(a.id)}"><div class="fields">
           ${select('buildingId', 'อาคาร', buildingList(), a.buildingId, 'เลือก', 'required data-rooms')}${select('room', 'ห้อง', roomList(a.buildingId), '', 'เลือก', 'required')}${input('reason', 'เหตุผลการย้าย', '', 'required')}
-        </div><button class="primary">ย้าย</button></form></details></div>` : ''}
-      <div class="card"><h2>ประวัติประจำครุภัณฑ์</h2>${table(['เวลา', 'รายการ', 'รายละเอียด', 'ผู้ทำรายการ'], history.map((h) => `<tr><td>${esc(h.at)}</td><td>${esc(h.action)}</td><td>${esc(h.detail)}</td><td>${esc(personName(h.who))}</td></tr>`))}</div>`;
+        </div><button class="primary">ย้าย</button></form></details></div>`] : []), `
+      <div class="card"><h2>ประวัติประจำครุภัณฑ์</h2>${timeline(history)}</div>`)}`;
   },
 
   receive() {
     $('#view').innerHTML = `
-      <form class="card" data-action="receiveAssets"><h1>รับครุภัณฑ์</h1>
-        <p class="mute">ระบบออกเลขต่อจากเลขล่าสุดของชนิดเดียวกันในปีงบประมาณเดียวกัน</p><div class="fields">
-        ${select('typeCode', 'ชนิดครุภัณฑ์', db.types.map((t) => [t.code, t.code + ' ' + t.name]), '', 'เลือก', 'required')}${input('name', 'ชื่อครุภัณฑ์ (เว้นว่างใช้ชื่อชนิด)', '')}
-        ${input('fy', 'ปีงบประมาณ', db.fy, 'required')}${input('count', 'จำนวน', '1', 'required inputmode="numeric"')}
-        ${select('buildingId', 'อาคาร', buildingList(), '', 'เลือก', 'required data-rooms')}${select('room', 'ห้อง', [], '', 'เลือก', 'required')}
-        ${input('price', 'ราคาต่อหน่วย (บาท)', '', 'inputmode="decimal"')}${input('acquired', 'วันที่ได้มา', '', 'type="date"')}${input('life', 'อายุใช้งาน (ปี)', '', 'inputmode="numeric"')}
-        ${input('department', 'หน่วยงาน', '')}${input('keeper', 'ผู้ใช้', '')}${input('note', 'หมายเหตุ', '')}
-        </div><button class="primary">บันทึกและออกเลข</button></form><div id="done"></div>`;
+      <form data-action="receiveAssets"><div class="card"><h1>รับครุภัณฑ์</h1><p class="mute">ระบบออกเลขต่อจากเลขล่าสุดของชนิดเดียวกันในปีงบประมาณเดียวกัน</p></div>
+        ${cols('c3', `<div class="card"><h2>1 · ของอะไร</h2>
+          ${select('typeCode', 'ชนิดครุภัณฑ์', db.types.map((t) => [t.code, t.code + ' ' + t.name]), '', 'เลือก', 'required')}${input('name', 'ชื่อครุภัณฑ์ (เว้นว่างใช้ชื่อชนิด)', '')}
+          ${input('count', 'จำนวน', '1', 'required inputmode="numeric"')}${input('fy', 'ปีงบประมาณ', db.fy, 'required')}</div>`, `<div class="card"><h2>2 · ราคาและการได้มา</h2>
+          ${input('price', 'ราคาต่อหน่วย (บาท)', '', 'inputmode="decimal"')}${input('acquired', 'วันที่ได้มา', '', 'type="date"')}${input('life', 'อายุใช้งาน (ปี)', '', 'inputmode="numeric"')}${input('note', 'หมายเหตุ', '')}</div>`, `<div class="card"><h2>3 · ห้องและผู้ใช้</h2>
+          ${select('buildingId', 'อาคาร', buildingList(), '', 'เลือก', 'required data-rooms')}${select('room', 'ห้อง', [], '', 'เลือก', 'required')}
+          ${input('department', 'หน่วยงาน', '')}${input('keeper', 'ผู้ใช้', '')}<button class="primary">บันทึกและออกเลข</button></div>`)}</form><div id="done"></div>`;
   },
 
   settings() {
-    $('#view').innerHTML = `
+    const password = `
       <div class="card"${demo ? ' hidden' : ''}><h2>รหัสผ่านของฉัน</h2><form data-password><div class="fields">
         ${input('current', 'รหัสผ่านเดิม', '', 'type="password" required autocomplete="current-password"')}
         ${input('password', 'รหัสผ่านใหม่', '', 'type="password" required autocomplete="new-password"')}
-        ${input('confirm', 'รหัสผ่านใหม่อีกครั้ง', '', 'type="password" required autocomplete="new-password"')}</div><button class="primary">เปลี่ยนรหัสผ่าน</button></form></div>
+        ${input('confirm', 'รหัสผ่านใหม่อีกครั้ง', '', 'type="password" required autocomplete="new-password"')}</div><button class="primary">เปลี่ยนรหัสผ่าน</button></form></div>`;
+    $('#view').innerHTML = `
       ${db.staff ? `<div class="card"><h2>ผู้ใช้และสิทธิ์</h2>
         ${table(['ชื่อ', 'อีเมล', 'ระดับ', 'สายงาน', ''], db.staff.map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.email)}</td><td>${esc(s.role)}</td><td>${esc(s.area)}</td><td><button class="link" data-staff="${esc(s.email)}">แก้ไข</button> <button class="link danger" data-remove="${esc(s.email)}">ลบ</button></td></tr>`))}
         <div id="form"></div><p><button data-staff="">เพิ่มผู้ใช้</button></p></div>` : ''}
-      ${signerCards()}`;
+      ${cols(password.trim() ? 'c3' : 'half', ...[password, ...signerCards()].filter((x) => x.trim()))}`;
   },
 };
 

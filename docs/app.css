@@ -153,3 +153,10 @@ details summary{cursor:pointer;color:var(--od);margin-bottom:10px}
 @media screen and (max-width:600px){
   .stack thead{display:none}.stack tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{display:block;border:0;padding:2px 0}.stack br+.mute{display:inline}
 }
+/* คอลัมน์ตามต้นแบบ */
+.cols{display:grid;gap:0 16px;align-items:start;grid-template-columns:repeat(3,minmax(0,1fr))}
+.cols.c2{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.cols.half{grid-template-columns:repeat(2,minmax(0,1fr))}
+.col{min-width:0}
+.block{width:100%;min-height:48px}
+.cards{display:grid;gap:0 24px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+@media screen and (max-width:1000px){.cols,.cols.c2,.cols.half{display:block}}
