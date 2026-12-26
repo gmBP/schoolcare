@@ -53,7 +53,23 @@ function getPlaces_() {
 /** ครุภัณฑ์ในห้อง เฉพาะเลขและชื่อ ไม่บอกราคาและผู้ใช้ */
 function getRoomAssets_(buildingId, room) {
   return read_('assets').filter((a) => a.buildingId === String(buildingId) && a.room === String(room) && a.status !== 'จำหน่ายแล้ว')
-    .map((a) => ({ id: a.id, code: a.code, name: a.name }));
+    .map((a) => ({ id: a.id, code: a.code, name: a.name, status: a.status }));
+}
+
+// สแกน QR บนสติกเกอร์ ใครสแกนก็ได้ จึงไม่ส่งชื่อผู้แจ้ง เบอร์โทร ราคา หรือผู้ใช้ครุภัณฑ์
+function scanAsset_(id) {
+  const a = findAsset_(id);
+  const building = read_('buildings').find((b) => b.id === a.buildingId);
+  const history = read_('repairs').filter((r) => r.status !== REPAIR.CANCELLED).map((r) => ({
+    date: r.createdAt.slice(0, 10), status: r.status, symptom: json_(r.items, []).filter((x) => x.id === a.id).map((x) => x.symptom).join(', '),
+  })).filter((r) => r.symptom).reverse().slice(0, 10);
+  return { id: a.id, code: a.code, name: a.name, status: a.status, buildingId: a.buildingId, building: building ? building.name : '', room: a.room, history: history };
+}
+
+function scanRoom_(buildingId, number) {
+  const building = findBuilding_(buildingId);
+  const room = findRoom_(building.id, number);
+  return { buildingId: building.id, building: building.name, room: room.number, name: room.name, assets: getRoomAssets_(building.id, room.number) };
 }
 
 /** รูป JPEG ที่หน้าเว็บย่อแล้ว ส่งมาเป็น data URL */

@@ -23,6 +23,19 @@ function ready() {
   return { app, token, buildingId, receive: (t, extra) => app.run('receiveAssets', t, { typeCode: '01-014', buildingId, room: '111', fy: '2570', count: '2', ...extra }) };
 }
 
+test('สแกน QR เห็นครุภัณฑ์ ห้อง และประวัติ โดยไม่มีข้อมูลส่วนตัว', () => {
+  const { app, token, buildingId, receive } = ready();
+  const [a] = receive(token, { price: '25000' });
+  app.run('submitRepair', { email: 'teacher@bp-school.ac.th', name: 'ผู้แจ้ง ทดสอบ', position: 'ครู', department: 'ภาษาไทย', phone: '000', buildingId, room: '111', kind: 'asset', urgency: 'ปกติ', items: [{ id: a.id, symptom: 'ไม่เย็น' }] });
+  const seen = app.run('scanAsset', a.id);
+  assert.equal(seen.code, a.code);
+  assert.deepEqual(seen.history.map((h) => h.symptom), ['ไม่เย็น']);
+  assert.doesNotMatch(JSON.stringify(seen), /ผู้แจ้ง|teacher|25000|000"/);
+  assert.equal(app.run('scanRoom', buildingId, '111').assets.length, 2);
+  assert.throws(() => app.run('scanRoom', buildingId, '999'), /ไม่พบห้อง/);
+  assert.throws(() => app.run('scanAsset', 'xxx'), /ไม่พบครุภัณฑ์/);
+});
+
 test('เลขครุภัณฑ์นับต่อในชนิดและปีงบเดียวกัน ปีใหม่เริ่ม 1', () => {
   const { token, receive } = ready();
   assert.deepEqual(receive(token).map((a) => a.code), ['บ.พ.01-014_1/70/111', 'บ.พ.01-014_2/70/111']);
@@ -158,7 +171,7 @@ test('แจ้งซ่อม: เลขที่แยกชนิด รู�
   assert.equal(no, 'อค.04-1/001/2570');
   assert.equal(app.run('submitRepair', { ...input, kind: 'building', category: 'หลังคา', items: [{ name: 'ฝ้า', point: 'กลางห้อง', symptom: 'รั่ว' }], photos: [] }).no, 'อค.05-1/001/2570');
   assert.equal(app.run('submitRepair', input).no, 'อค.04-1/002/2570');
-  assert.deepEqual(Object.keys(app.run('getRoomAssets', buildingId, '111')[0]).sort(), ['code', 'id', 'name']);
+  assert.deepEqual(Object.keys(app.run('getRoomAssets', buildingId, '111')[0]).sort(), ['code', 'id', 'name', 'status']);
   const mine = app.run('getMyRepairs', TEACHER);
   assert.equal(mine.length, 3);
   assert.ok(!JSON.stringify(mine).includes('0000000000'));

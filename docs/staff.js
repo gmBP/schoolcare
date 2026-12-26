@@ -62,6 +62,11 @@ async function start() {
     history.replaceState(null, '', location.pathname);
     go({ name: 'repair', data: await call_('getRepair', decodeURIComponent(scanned[1])) });
   }
+  const tagged = location.hash.match(/^#asset=(.+)$/); // มาจาก QR บนสติกเกอร์ครุภัณฑ์
+  if (tagged) {
+    history.replaceState(null, '', location.pathname);
+    await openAsset(decodeURIComponent(tagged[1]));
+  }
   if (db.me.password === 'given') message('รหัสผ่านนี้ผู้ดูแลระบบตั้งให้ กรุณาเปลี่ยนที่เมนูตั้งค่า');
 }
 
@@ -128,7 +133,7 @@ const json = (s) => { try { return JSON.parse(s) || {}; } catch (e) { return {};
 const STRUCTURE = ['ฐานราก', 'เสาและคาน', 'พื้น', 'ผนัง', 'โครงหลังคา', 'วัสดุมุง', 'ฝ้าเพดาน', 'บันได'];
 const SYSTEMS = ['ไฟฟ้า', 'ประปาและสุขาภิบาล', 'ป้องกันอัคคีภัย', 'ปรับอากาศ', 'เครือข่ายและกล้อง', 'สายล่อฟ้า'];
 
-const TITLES = { home: 'ภาพรวม', repairs: 'งานซ่อมแซม', repair: 'งานซ่อมแซม', memo: 'บันทึกข้อความ', buildings: 'ทะเบียนอาคาร', building: 'ทะเบียนอาคาร', assets: 'ทะเบียนครุภัณฑ์', asset: 'ทะเบียนครุภัณฑ์', receive: 'รับครุภัณฑ์', settings: 'ตั้งค่า' };
+const TITLES = { home: 'ภาพรวม', repairs: 'งานซ่อมแซม', repair: 'งานซ่อมแซม', memo: 'บันทึกข้อความ', buildings: 'ทะเบียนอาคาร', building: 'ทะเบียนอาคาร', assets: 'ทะเบียนครุภัณฑ์', asset: 'ทะเบียนครุภัณฑ์', receive: 'รับครุภัณฑ์', stickers: 'สติกเกอร์ QR', settings: 'ตั้งค่า' };
 
 // เมนูของแต่ละตำแหน่ง สิทธิ์จริงตรวจที่ระบบหลังบ้านเสมอ
 const isTech = () => db.me.role === 'ช่าง';
@@ -162,7 +167,7 @@ function go(next) {
   $('.hero').hidden = page.name !== 'home';
   $('#heroTitle').textContent = 'สวัสดี ' + db.me.name;
   $('#heroText').textContent = [db.me.role + ' · ' + db.me.area, myDuties().length && 'ดูแล ' + myDuties().join(', '), 'ปีงบ ' + db.fy].filter(Boolean).join(' · ');
-  const tab = { repair: isTech() ? 'home' : 'repairs', memo: isTech() ? 'home' : 'repairs', building: 'buildings', asset: 'assets', receive: 'assets' }[page.name] || page.name;
+  const tab = { repair: isTech() ? 'home' : 'repairs', memo: isTech() ? 'home' : 'repairs', building: 'buildings', asset: 'assets', receive: 'assets', stickers: 'assets' }[page.name] || page.name;
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.go === tab));
   document.title = TITLES[page.name] + ' · School Care';
   VIEWS[page.name]();
@@ -236,7 +241,7 @@ const VIEWS = {
           ${select('basis', 'รับผิดชอบตาม', db.lists.basis, '', 'เลือก', 'required')}${input('unit', 'ชื่อกลุ่มสาระหรือกลุ่มงาน', '')}</div>
           <p class="mute">เลือกได้เฉพาะคนที่เพิ่มไว้ในเมนูตั้งค่า</p><button class="primary">มอบหมาย</button></form></details>` : ''}</div>`, `
       <div class="card"><div class="row"><h2>ห้อง</h2>${db.me.editBuildings ? '<button data-edit="room">เพิ่มห้อง</button>' : ''}</div>
-        ${table(['ห้อง', 'ชื่อห้อง', ''], roomsOf(b.id).map((r) => `<tr><td><button class="link" data-assets="${esc(b.id)}" data-room="${esc(r.number)}">${esc(r.number)}</button></td><td>${esc(r.name)}<br><span class="mute">${esc([r.floor && 'ชั้น ' + r.floor, r.unit].filter(Boolean).join(' · '))}</span></td><td>${db.me.editBuildings ? `<button class="link" data-edit="room" data-id="${esc(r.id)}">แก้ไข</button>` : ''}</td></tr>`))}</div>`)}`;
+        ${table(['ห้อง', 'ชื่อห้อง', ''], roomsOf(b.id).map((r) => `<tr><td><button class="link" data-assets="${esc(b.id)}" data-room="${esc(r.number)}">${esc(r.number)}</button></td><td>${esc(r.name)}<br><span class="mute">${esc([r.floor && 'ชั้น ' + r.floor, r.unit].filter(Boolean).join(' · '))}</span></td><td><button class="link" data-label="room" data-id="${esc(r.id)}">สติกเกอร์ห้อง</button> <button class="link" data-label="roomAssets" data-id="${esc(r.id)}">สติกเกอร์ครุภัณฑ์</button> ${db.me.editBuildings ? `<button class="link" data-edit="room" data-id="${esc(r.id)}">แก้ไข</button>` : ''}</td></tr>`))}</div>`)}`;
   },
 
   assets() {
@@ -262,7 +267,7 @@ const VIEWS = {
       ['ราคา (บาท)', a.price && Number(a.price).toLocaleString('th-TH')], ['วันที่ได้มา', a.acquired], ['อายุใช้งาน (ปี)', a.life],
       ['มูลค่าสุทธิโดยประมาณ (บาท)', a.net && Number(a.net).toLocaleString('th-TH')], ['หน่วยงาน', a.department], ['ผู้ใช้', a.keeper], ['หมายเหตุ', a.note]];
     $('#view').innerHTML = `
-      <div class="card row"><div><h1>${esc(a.name)}</h1><p>${esc(a.code || '(ไม่มีเลข)')} ${tag(a.status)}</p></div><button data-go="assets">กลับไปรายการ</button></div>
+      <div class="card row"><div><h1>${esc(a.name)}</h1><p>${esc(a.code || '(ไม่มีเลข)')} ${tag(a.status)}</p></div><div><button class="primary" data-label="asset">สติกเกอร์ QR</button> <button data-go="assets">กลับไปรายการ</button></div></div>
       ${cols(db.me.editAssets ? 'c3' : 'half', `<div class="card"><h2>ข้อมูลครุภัณฑ์</h2><table><tbody>${facts.filter((f) => f[1]).map((f) => `<tr><th>${f[0]}</th><td>${esc(f[1])}</td></tr>`).join('')}</tbody></table></div>`,
       ...(db.me.editAssets ? [`<div class="card"><h2>จัดการ</h2><details><summary>แก้ข้อมูลและสภาพ</summary><form data-action="saveAsset"><input type="hidden" name="id" value="${esc(a.id)}"><div class="fields">
           ${input('name', 'ชื่อครุภัณฑ์', a.name, 'required')}${select('status', 'สภาพ', db.lists.statuses, a.status)}${input('unit', 'หน่วยนับ', a.unit)}${input('price', 'ราคา (บาท)', a.price, 'inputmode="decimal"')}
@@ -342,7 +347,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || !db || b.type === 'submit' && b.form) return;
   const d = b.dataset;
-  if (repairClick(b, d)) return;
+  if (repairClick(b, d) || stickerClick(b, d)) return;
   if (d.go) { if (d.go === 'assets' && b.closest('nav, .hero')) filter = { q: '', buildingId: '', status: '', page: 1 }; return go({ name: d.go }); }
   if (d.building) return go({ name: 'building', id: d.building });
   if (d.assets) { filter = { q: '', buildingId: d.assets, room: d.room || '', status: '', page: 1 }; return go({ name: 'assets' }); }

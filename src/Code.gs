@@ -7,7 +7,7 @@
 function actions_() {
   return {
     // ผู้แจ้งทั่วไป
-    getPlaces: getPlaces_, getRoomAssets: getRoomAssets_, submitRepair: submitRepair_, getMyRepairs: getMyRepairs_,
+    getPlaces: getPlaces_, getRoomAssets: getRoomAssets_, scanAsset: scanAsset_, scanRoom: scanRoom_, submitRepair: submitRepair_, getMyRepairs: getMyRepairs_,
     // เจ้าหน้าที่
     getRepair: getRepair_, getRepairPhoto: getRepairPhoto_, planRepair: planRepair_, markPrinted: markPrinted_,
     signStep: signStep_, undoStep: undoStep_, cancelRepair: cancelRepair_, workRepair: workRepair_, saveSigners: saveSigners_,

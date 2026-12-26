@@ -1,5 +1,6 @@
 // จำลองบริการของ Apps Script ในเบราว์เซอร์ สำหรับโหมดทดลองเท่านั้น ข้อมูลอยู่ในเครื่องของผู้ลอง
-const STORE_KEY = 'schoolcare-demo-4';
+const STORE_KEY = 'schoolcare-demo-5';
+let random = Math.random;
 const OWNER = 'demo@bp-school.ac.th';
 const memory = typeof localStorage === 'undefined' ? null : localStorage;
 let data = { sheets: {}, props: {} };
@@ -49,7 +50,7 @@ const Utilities = {
   base64Decode: (s) => s,
   base64Encode: (s) => s,
   newBlob: (bytes) => ({ getBytes: () => bytes }),
-  getUuid: () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (Math.random() * 16) >> (c / 4)).toString(16)),
+  getUuid: () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (random() * 16) >> (c / 4)).toString(16)),
   // ไม่ใช่การเข้ารหัสจริง ใช้แค่ให้โหมดทดลองทำงาน
   computeHmacSha256Signature: (t, k) => { let h = 5381; for (const c of k + t) h = (h * 33 + c.charCodeAt(0)) >>> 0; return h; },
   base64EncodeWebSafe: (h) => 'demo' + h.toString(36),

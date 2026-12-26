@@ -1,7 +1,8 @@
 // ไฟล์นี้สร้างด้วย npm run demo ห้ามแก้ตรง ๆ ใช้เฉพาะเมื่อยังไม่ได้ใส่ API_URL
 function createDemo() {
 // จำลองบริการของ Apps Script ในเบราว์เซอร์ สำหรับโหมดทดลองเท่านั้น ข้อมูลอยู่ในเครื่องของผู้ลอง
-const STORE_KEY = 'schoolcare-demo-4';
+const STORE_KEY = 'schoolcare-demo-5';
+let random = Math.random;
 const OWNER = 'demo@bp-school.ac.th';
 const memory = typeof localStorage === 'undefined' ? null : localStorage;
 let data = { sheets: {}, props: {} };
@@ -51,7 +52,7 @@ const Utilities = {
   base64Decode: (s) => s,
   base64Encode: (s) => s,
   newBlob: (bytes) => ({ getBytes: () => bytes }),
-  getUuid: () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (Math.random() * 16) >> (c / 4)).toString(16)),
+  getUuid: () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (random() * 16) >> (c / 4)).toString(16)),
   // ไม่ใช่การเข้ารหัสจริง ใช้แค่ให้โหมดทดลองทำงาน
   computeHmacSha256Signature: (t, k) => { let h = 5381; for (const c of k + t) h = (h * 33 + c.charCodeAt(0)) >>> 0; return h; },
   base64EncodeWebSafe: (h) => 'demo' + h.toString(36),
@@ -67,7 +68,7 @@ const Utilities = {
 function actions_() {
   return {
     // ผู้แจ้งทั่วไป
-    getPlaces: getPlaces_, getRoomAssets: getRoomAssets_, submitRepair: submitRepair_, getMyRepairs: getMyRepairs_,
+    getPlaces: getPlaces_, getRoomAssets: getRoomAssets_, scanAsset: scanAsset_, scanRoom: scanRoom_, submitRepair: submitRepair_, getMyRepairs: getMyRepairs_,
     // เจ้าหน้าที่
     getRepair: getRepair_, getRepairPhoto: getRepairPhoto_, planRepair: planRepair_, markPrinted: markPrinted_,
     signStep: signStep_, undoStep: undoStep_, cancelRepair: cancelRepair_, workRepair: workRepair_, saveSigners: saveSigners_,
@@ -741,7 +742,23 @@ function getPlaces_() {
 /** ครุภัณฑ์ในห้อง เฉพาะเลขและชื่อ ไม่บอกราคาและผู้ใช้ */
 function getRoomAssets_(buildingId, room) {
   return read_('assets').filter((a) => a.buildingId === String(buildingId) && a.room === String(room) && a.status !== 'จำหน่ายแล้ว')
-    .map((a) => ({ id: a.id, code: a.code, name: a.name }));
+    .map((a) => ({ id: a.id, code: a.code, name: a.name, status: a.status }));
+}
+
+// สแกน QR บนสติกเกอร์ ใครสแกนก็ได้ จึงไม่ส่งชื่อผู้แจ้ง เบอร์โทร ราคา หรือผู้ใช้ครุภัณฑ์
+function scanAsset_(id) {
+  const a = findAsset_(id);
+  const building = read_('buildings').find((b) => b.id === a.buildingId);
+  const history = read_('repairs').filter((r) => r.status !== REPAIR.CANCELLED).map((r) => ({
+    date: r.createdAt.slice(0, 10), status: r.status, symptom: json_(r.items, []).filter((x) => x.id === a.id).map((x) => x.symptom).join(', '),
+  })).filter((r) => r.symptom).reverse().slice(0, 10);
+  return { id: a.id, code: a.code, name: a.name, status: a.status, buildingId: a.buildingId, building: building ? building.name : '', room: a.room, history: history };
+}
+
+function scanRoom_(buildingId, number) {
+  const building = findBuilding_(buildingId);
+  const room = findRoom_(building.id, number);
+  return { buildingId: building.id, building: building.name, room: room.number, name: room.name, assets: getRoomAssets_(building.id, room.number) };
 }
 
 /** รูป JPEG ที่หน้าเว็บย่อแล้ว ส่งมาเป็น data URL */
@@ -1022,7 +1039,13 @@ function seed() {
   [0, 1, 2, 3, 4].forEach((i) => run('signStep', token, roof, i, { result: 'yes', date: today }));
   run('saveDuty', token, { buildingId, fy: String(db.fy), email: 'keeper@bp-school.ac.th', basis: 'ได้รับมอบหมาย' });
 }
-if (!data.sheets[TABLES.staff[0]]) { seed(); save(); }
+if (!data.sheets[TABLES.staff[0]]) {
+  let n = 1;
+  random = () => (n = (n * 48271) % 2147483647) / 2147483647;
+  seed();
+  random = Math.random;
+  save();
+}
 
 return {
   users: USERS,

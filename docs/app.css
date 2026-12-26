@@ -171,6 +171,28 @@ details summary{cursor:pointer;color:var(--od);margin-bottom:10px}
 .sheet.tight{line-height:1.15;padding:1cm 2cm 1cm 2.5cm}
 .sheet.tight hr,.sheet.tight table{margin:2px 0}.sheet.tight .opinions,.sheet.tight .own{margin-top:4px}
 @media print{.sheet.tight{padding:1cm 2cm 1cm 2.5cm}}
+/* สติกเกอร์ความร้อน 10×15 ซม. แนวตั้ง ตามแบบที่ออกแบบ พิมพ์ดำขาว */
+.stickers{display:flex;flex-wrap:wrap;gap:16px;justify-content:center}
+.sticker{width:378px;height:567px;padding:12px;background:#fff;color:#000;border:1px solid var(--line);overflow:hidden;font:20.3px/1.35 "TH Sarabun New",Sarabun,sans-serif}
+.sticker>div{height:100%;border:2px solid #000;display:flex;flex-direction:column;align-items:center;padding:8px 12px;text-align:center}
+.sticker b.school{font-size:21.75px}.sticker .small{font-size:18.85px}
+.sticker hr{align-self:stretch;margin:5px 0;border:0;border-top:2px solid #000}
+.sticker .code2d{width:212px;height:212px;flex:none}.sticker .code2d svg{display:block;width:100%;height:100%}
+.sticker .no{font-size:39.15px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}.sticker .no.long{font-size:29px}
+.sticker .what{font-size:24.65px;font-weight:700;max-height:2.7em;overflow:hidden}
+.sticker .room{font-size:40px;font-weight:700;line-height:1.15;margin-top:6px}.sticker .where{font-size:26.1px}
+.sticker .call{font-size:31.9px;font-weight:700}
+.sticker dl{align-self:stretch;display:grid;grid-template-columns:72px minmax(0,1fr);gap:0 6px;margin:0;font-size:18.85px;text-align:left}
+.sticker dt{font-weight:700}.sticker dd{margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sticker .how{align-self:stretch;text-align:left;font-size:21.75px}
+.sticker .end{margin-top:auto;align-self:stretch}
+.sticker .scanbox{border:2px solid #000;font-weight:700;font-size:23.2px;padding:2px}.sticker .fine{font-size:15.95px;margin-top:3px}
+@media print{
+  @page sticker{size:100mm 150mm;margin:0}
+  .stickers{display:block}
+  .sticker{page:sticker;border:0;margin:0;width:100mm;height:149.8mm;break-after:page}
+  .sticker:last-child{break-after:auto}
+}
 /* คอลัมน์ตามต้นแบบ */
 .cols{display:grid;gap:0 16px;align-items:start;grid-template-columns:repeat(3,minmax(0,1fr))}
 .cols.c2{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.cols.half{grid-template-columns:repeat(2,minmax(0,1fr))}

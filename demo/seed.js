@@ -42,7 +42,13 @@ function seed() {
   [0, 1, 2, 3, 4].forEach((i) => run('signStep', token, roof, i, { result: 'yes', date: today }));
   run('saveDuty', token, { buildingId, fy: String(db.fy), email: 'keeper@bp-school.ac.th', basis: 'ได้รับมอบหมาย' });
 }
-if (!data.sheets[TABLES.staff[0]]) { seed(); save(); }
+if (!data.sheets[TABLES.staff[0]]) {
+  let n = 1;
+  random = () => (n = (n * 48271) % 2147483647) / 2147483647;
+  seed();
+  random = Math.random;
+  save();
+}
 
 return {
   users: USERS,

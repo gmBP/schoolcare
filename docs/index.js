@@ -3,6 +3,8 @@ const KEY = 'schoolcare-user';
 let user = store.get(KEY);
 let view = 'home';
 let places;
+let wanted; // ห้องหรือครุภัณฑ์ที่จะกรอกให้ในแบบแจ้งซ่อม
+const scanned = () => location.hash.match(/^#(asset|room)=(.+)$/); // มาจาก QR บนสติกเกอร์
 
 const form = $('#report');
 const option = (value, label) => `<option value="${esc(value)}">${esc(label)}</option>`;
@@ -15,6 +17,7 @@ async function busy(button, work) {
 
 function show(next) {
   view = next || view;
+  if (view !== 'scan' && scanned()) history.replaceState(null, '', location.pathname);
   message('');
   $('#user').hidden = !!user;
   $('nav').hidden = $('#change').hidden = !user;
@@ -22,11 +25,13 @@ function show(next) {
   showWho(user ? user.name : '', 'ผู้แจ้งซ่อม', 'tone-all');
   $('.hero').hidden = !user || view !== 'home';
   form.hidden = !user || view !== 'report';
-  $('#mine').hidden = !user || view === 'report';
+  $('#mine').hidden = !user || view === 'report' || view === 'scan';
+  $('#scan').hidden = !user || view !== 'scan';
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.go === view));
   if (!user) return;
   scrollTo(0, 0);
   if (view === 'report') busy(null, openForm);
+  else if (view === 'scan') busy(null, loadScan);
   else busy(null, loadMine);
 }
 
@@ -35,6 +40,48 @@ async function loadMine() {
   const rows = await call('getMyRepairs', user.email).catch((e) => { $('#list').innerHTML = ''; throw e; });
   $('#list').innerHTML = rows.map((r) => `<div class="item"><div class="row"><b>${esc(r.no)}</b>${repairTag(r.status)}</div>
     <div>${esc(r.detail)}</div><div class="mute">${esc(r.place)} · แจ้ง ${esc(thaiDate(r.createdAt))}${r.waiting ? ' · รอ ' + esc(r.waiting) : ''}</div></div>`).join('') || '<p class="mute">ยังไม่มีรายการแจ้งซ่อม</p>';
+}
+
+const assetStatus = (s) => `<span class="tag${s === 'ปกติ' ? '' : ' bad'}">${esc(s)}</span>`;
+const reportButton = (label, to, primary) => `<button type="button"${primary ? ' class="primary block"' : ''} data-report="${esc(JSON.stringify(to))}">${esc(label)}</button>`;
+
+/** ครุภัณฑ์หรือห้องตาม QR ที่สแกน */
+async function loadScan() {
+  const [, type, value] = scanned();
+  const box = $('#scan');
+  box.innerHTML = '<div class="card"><p class="mute">กำลังโหลด…</p></div>';
+  const failed = (e) => { box.innerHTML = ''; throw e; };
+  if (type === 'asset') {
+    const a = await call('scanAsset', decodeURIComponent(value)).catch(failed);
+    const gone = a.status === 'จำหน่ายแล้ว';
+    box.innerHTML = `<div class="card"><h1>${esc(a.name)}</h1><p>${esc(a.code || '(ไม่มีเลข)')} ${assetStatus(a.status)}</p>
+      <p>${esc(a.building)}${a.room ? ' ห้อง ' + esc(a.room) : ''}</p>
+      ${gone || !a.room ? '' : reportButton('แจ้งซ่อมเครื่องนี้', { buildingId: a.buildingId, room: a.room, id: a.id }, true)}
+      <p><a href="staff.html#asset=${esc(encodeURIComponent(a.id))}">เจ้าหน้าที่: เปิดทะเบียน</a></p></div>
+      <div class="card"><h2>ประวัติแจ้งซ่อม</h2>${a.history.map((h) => `<div class="item"><div class="row"><b>${esc(thaiDate(h.date))}</b>${repairTag(h.status)}</div><div>${esc(h.symptom)}</div></div>`).join('') || '<p class="mute">ยังไม่เคยแจ้งซ่อม</p>'}</div>`;
+    return;
+  }
+  const [buildingId, ...rest] = value.split('/').map(decodeURIComponent);
+  const r = await call('scanRoom', buildingId, rest.join('/')).catch(failed);
+  box.innerHTML = `<div class="card"><h1>ห้อง ${esc(r.room)}</h1><p>${esc(r.building)}${r.name ? ' · ' + esc(r.name) : ''}</p>
+    <p>${reportButton('แจ้งซ่อมอาคารสถานที่ในห้องนี้', { kind: 'building', buildingId: r.buildingId, room: r.room })}</p></div>
+    <div class="card"><h2>ครุภัณฑ์ในห้อง</h2>${r.assets.map((a) => `<div class="item"><div class="row"><b>${esc(a.name)}</b>${assetStatus(a.status)}</div>
+      <div class="mute">${esc(a.code || '(ไม่มีเลข)')}</div>${reportButton('แจ้งซ่อม', { buildingId: r.buildingId, room: r.room, id: a.id })}</div>`).join('') || '<p class="mute">ยังไม่มีครุภัณฑ์ในทะเบียนของห้องนี้</p>'}</div>`;
+}
+
+/** กรอกอาคาร ห้อง และครุภัณฑ์ ตามที่สแกนมา */
+async function applyWanted() {
+  const to = wanted;
+  wanted = null;
+  if (!to) return;
+  const e = form.elements;
+  e.kind.value = to.kind || 'asset';
+  e.buildingId.value = to.buildingId;
+  fillRooms();
+  e.room.value = to.room;
+  await fillAssets();
+  const box = [...$('#assets').querySelectorAll('input[type=checkbox]')].find((x) => x.value === to.id);
+  if (box) { box.checked = true; box.dispatchEvent(new Event('change', { bubbles: true })); }
 }
 
 async function openForm() {
@@ -46,6 +93,7 @@ async function openForm() {
   e.category.innerHTML = places.categories.map((c) => option(c, c)).join('');
   ['position', 'department', 'phone'].forEach((k) => { if (!e[k].value) e[k].value = user[k] || ''; });
   fillRooms();
+  await applyWanted();
 }
 
 function fillRooms() {
@@ -125,6 +173,8 @@ form.onsubmit = (event) => {
 };
 
 document.addEventListener('click', (e) => {
+  const r = e.target.closest('[data-report]');
+  if (r) { wanted = JSON.parse(r.dataset.report); form.reset(); return show('report'); }
   const b = e.target.closest('[data-go]');
   if (b) show(b.dataset.go);
 });
@@ -133,8 +183,9 @@ $('#user').onsubmit = (e) => {
   const f = readForm(e.target);
   user = { email: f.email.toLowerCase(), name: f.title + f.first + ' ' + f.last };
   store.set(KEY, user);
-  show('home');
+  show(scanned() ? 'scan' : 'home');
 };
 $('#change').onclick = () => { user = null; store.set(KEY, null); $('#user').reset(); form.reset(); $('#rows').innerHTML = ''; addRow(); $('#list').innerHTML = ''; show('home'); };
+addEventListener('hashchange', () => { if (scanned()) show('scan'); });
 addRow();
-show('home');
+show(scanned() ? 'scan' : 'home');
