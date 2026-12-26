@@ -1,0 +1,99 @@
+// ข้อมูลเริ่มต้นของหน้าเจ้าหน้าที่ รายชื่อผู้ใช้ และผู้รับผิดชอบอาคารหรือห้อง
+
+const BASIS = ['กลุ่มสาระ', 'กลุ่มงาน', 'ได้รับมอบหมาย'];
+
+const clean_ = (o) => { const c = Object.assign({}, o); delete c.row; return c; };
+
+function staffLoad_(token) {
+  const me = requireStaff_(token);
+  const mine = password_(me.email);
+  const manager = me.owner || me.role === ROLE.HEAD;
+  const counts = {};
+  read_('assets').forEach((a) => {
+    const c = counts[a.buildingId] || (counts[a.buildingId] = { total: 0, bad: 0 });
+    c.total += 1;
+    if (a.status !== GOOD) c.bad += 1;
+  });
+  return {
+    me: Object.assign({ password: mine ? (mine.given ? 'given' : 'own') : 'none', editBuildings: canEdit_(me, AREA.BUILDING), editAssets: canEdit_(me, AREA.ASSET), manageDuties: canManage_(me, AREA.BUILDING), manageStaff: manager }, me),
+    fy: fiscalYear_(),
+    buildings: read_('buildings').map(clean_),
+    rooms: read_('rooms').map(clean_),
+    types: read_('types').map(clean_),
+    counts: counts,
+    staff: manager ? read_('staff').map((x) => Object.assign(clean_(x), me.owner ? { hasPassword: !!password_(x.email.toLowerCase()) } : {})) : null,
+    duties: read_('duties').map(clean_),
+    people: read_('staff').map((x) => ({ email: x.email.toLowerCase(), name: x.name })),
+    lists: { roles: ROLES, areas: AREAS, basis: BASIS, statuses: ASSET_STATUS },
+  };
+}
+
+// หัวหน้างานจัดการได้เฉพาะคนในสายของตน และให้สิทธิ์ผู้บริหารหรือทุกสายไม่ได้ (กันการเพิ่มสิทธิ์ตัวเอง)
+function checkManage_(me, target) {
+  if (me.owner) return;
+  if (me.role !== ROLE.HEAD || target.role === ROLE.EXEC || target.area === AREA.ALL || !inArea_(me, target.area)) {
+    throw userError_('หัวหน้างานจัดการได้เฉพาะผู้ใช้ในสายงานของตน');
+  }
+}
+
+function saveStaff_(token, input) {
+  const me = requireStaff_(token);
+  const next = {
+    email: checkEmail_(input.email), name: text_(input.name, 'ชื่อ-สกุล', 100, true), position: text_(input.position, 'ตำแหน่ง', 100),
+    role: oneOf_(input.role, ROLES, 'ระดับ'), area: oneOf_(input.area, AREAS, 'สายงาน'),
+  };
+  withLock_(() => {
+    const old = staffRow_(next.email);
+    checkManage_(me, next);
+    if (old) checkManage_(me, old);
+    if (isOwner_(next.email) && !me.owner) throw userError_('แก้ข้อมูลผู้ดูแลระบบไม่ได้');
+    if (old) update_('staff', Object.assign(next, { row: old.row })); else append_('staff', next);
+    log_(next.email, me.email, old ? 'แก้สิทธิ์ผู้ใช้' : 'เพิ่มผู้ใช้', next.role + ' ' + next.area);
+  });
+  return staffLoad_(token);
+}
+
+function removeStaff_(token, value) {
+  const me = requireStaff_(token);
+  const email = String(value || '').toLowerCase();
+  withLock_(() => {
+    const old = staffRow_(email);
+    if (!old) throw userError_('ไม่พบผู้ใช้');
+    if (isOwner_(email)) throw userError_('ลบผู้ดูแลระบบไม่ได้');
+    checkManage_(me, old);
+    deleteRow_('staff', old.row);
+    PropertiesService.getScriptProperties().deleteProperty('PASSWORD ' + email);
+    log_(email, me.email, 'ลบผู้ใช้', old.role + ' ' + old.area);
+  });
+  return staffLoad_(token);
+}
+
+function saveDuty_(token, input) {
+  const me = requireStaff_(token);
+  if (!canManage_(me, AREA.BUILDING)) throw userError_('เฉพาะหัวหน้างานอาคารสถานที่ที่กำหนดผู้รับผิดชอบได้');
+  withLock_(() => {
+    const building = findBuilding_(input.buildingId);
+    const room = text_(input.room, 'ห้อง', 30);
+    if (room) findRoom_(building.id, room);
+    const fy = number_(input.fy, 'ปีงบประมาณ');
+    if (!/^25\d\d$/.test(fy)) throw userError_('ปีงบประมาณต้องเป็น พ.ศ. 4 หลัก');
+    const email = checkStaffEmail_(input.email);
+    const same = read_('duties').some((d) => d.fy === fy && d.buildingId === building.id && d.room === room && d.email === email);
+    if (same) throw userError_('มอบหมายรายการนี้แล้ว');
+    append_('duties', { id: Utilities.getUuid().slice(0, 8), fy: fy, buildingId: building.id, room: room, basis: oneOf_(input.basis, BASIS, 'รับผิดชอบตาม'), unit: text_(input.unit, 'กลุ่ม', 100), email: email });
+    log_(building.id + (room ? '/' + room : ''), me.email, 'มอบหมายผู้รับผิดชอบ', email + ' ปีงบ ' + fy);
+  });
+  return staffLoad_(token);
+}
+
+function removeDuty_(token, id) {
+  const me = requireStaff_(token);
+  if (!canManage_(me, AREA.BUILDING)) throw userError_('เฉพาะหัวหน้างานอาคารสถานที่ที่กำหนดผู้รับผิดชอบได้');
+  withLock_(() => {
+    const d = read_('duties').find((x) => x.id === String(id));
+    if (!d) throw userError_('ไม่พบรายการ');
+    deleteRow_('duties', d.row);
+    log_(d.buildingId + (d.room ? '/' + d.room : ''), me.email, 'ยกเลิกผู้รับผิดชอบ', d.email);
+  });
+  return staffLoad_(token);
+}

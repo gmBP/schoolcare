@@ -1,0 +1,345 @@
+// หน้าเจ้าหน้าที่: เข้าใช้งาน ภาพรวม อาคารและห้อง ครุภัณฑ์ และตั้งค่าผู้ใช้
+const KEY = 'schoolcare-session';
+let session = store.get(KEY);
+let db, page = { name: 'home' };
+let filter = { q: '', buildingId: '', status: '', page: 1 };
+
+const call_ = (action, ...args) => call(action, session.token, ...args).catch((e) => {
+  if (e.signIn) signedOut();
+  throw e;
+});
+
+// กันกดซ้ำระหว่างรอ และแสดงข้อผิดพลาดที่เดียวกันทุกหน้า
+async function busy(button, work) {
+  if (button) button.disabled = true;
+  message('');
+  try { await work(); } catch (e) { message(e.message, true); } finally { if (button) button.disabled = false; }
+}
+
+/** แปลงรหัสผ่านก่อนส่ง เพื่อไม่ให้รหัสผ่านจริงออกจากเครื่อง และเดาย้อนกลับได้ยาก */
+async function passwordKey(email, password) {
+  const bytes = (s) => new TextEncoder().encode(s);
+  const base = await crypto.subtle.importKey('raw', bytes(password.normalize('NFKC')), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes('schoolcare|' + email.trim().toLowerCase()), iterations: 600000 }, base, 256);
+  return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+const weak = (f) => (f.password.length < 8 || !/\p{L}/u.test(f.password) || !/\d/.test(f.password) ? 'รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัว และมีทั้งตัวอักษรกับตัวเลข'
+  : f.confirm !== f.password ? 'รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน' : '');
+
+// ---------- เข้าใช้งาน ----------
+
+function setSession(next) {
+  session = next;
+  store.set(KEY, next && next.remember ? next : null);
+  try { if (next && !next.remember) sessionStorage.setItem(KEY, JSON.stringify(next)); else sessionStorage.removeItem(KEY); } catch (e) { /* ไม่จำ */ }
+}
+if (!session) { try { session = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) { session = null; } }
+
+function signedOut() {
+  setSession(null);
+  db = null;
+  $('#view').innerHTML = '';
+  $('nav').hidden = $('#signout').hidden = $('#verify').hidden = true;
+  $('#ask').hidden = $('#back').hidden = $('.hero').hidden = false;
+  $('#who').textContent = '';
+  $('#heroTitle').textContent = 'เจ้าหน้าที่';
+  $('#heroText').textContent = 'เข้าใช้งานด้วยอีเมลโรงเรียนและรหัสผ่าน';
+}
+
+async function start() {
+  db = await call_('staffLoad');
+  $('#ask').hidden = $('#verify').hidden = $('#back').hidden = true;
+  $('nav').hidden = $('#signout').hidden = false;
+  $('#who').textContent = db.me.name;
+  go({ name: 'home' });
+  if (db.me.password === 'given') message('รหัสผ่านนี้ผู้ดูแลระบบตั้งให้ กรุณาเปลี่ยนที่เมนูตั้งค่า');
+}
+
+$('#ask').onsubmit = (e) => {
+  e.preventDefault();
+  const f = readForm(e.target);
+  const remember = f.remember === 'yes';
+  busy(e.submitter, async () => {
+    const res = await call('staffSignIn', f.email, await passwordKey(f.email, f.password), remember);
+    setSession({ ...res, remember });
+    e.target.reset();
+    await start();
+  });
+};
+
+let challenge, askedBy;
+$('#forgot').onclick = (e) => {
+  const input = $('#ask').elements.email;
+  if (!input.reportValidity()) return;
+  askedBy = input.value.trim();
+  busy(e.target, async () => {
+    challenge = await call('staffRequestCode', askedBy);
+    $('#ask').hidden = true;
+    $('#verify').reset();
+    $('#verify').hidden = false;
+    message('ส่งรหัสไปที่ ' + askedBy + ' แล้ว ถ้าไม่พบใน 1-2 นาที ให้ดูในจดหมายขยะ');
+  });
+};
+$('#again').onclick = () => { message(''); signedOut(); };
+$('#verify').onsubmit = (e) => {
+  e.preventDefault();
+  const f = readForm(e.target);
+  if (weak(f)) return message(weak(f), true);
+  busy(e.submitter, async () => {
+    const res = await call('staffVerifyCode', challenge, f.code, await passwordKey(askedBy, f.password));
+    setSession({ email: res.email, token: res.token });
+    await start();
+  });
+};
+$('#signout').onclick = () => { message(''); signedOut(); };
+
+// ---------- ส่วนประกอบ ----------
+
+const option = (value, label, chosen) => `<option value="${esc(value)}"${String(value) === String(chosen) ? ' selected' : ''}>${esc(label)}</option>`;
+const options = (list, chosen, blank) => (blank === undefined ? '' : option('', blank, chosen)) + list.map((x) => (Array.isArray(x) ? option(x[0], x[1], chosen) : option(x, x, chosen))).join('');
+const input = (name, label, value, extra) => `<label>${esc(label)}<input name="${name}" value="${esc(value)}" ${extra || ''}></label>`;
+const select = (name, label, list, chosen, blank, extra) => `<label>${esc(label)}<select name="${name}" ${extra || ''}>${options(list, chosen, blank)}</select></label>`;
+const tag = (status) => `<span class="tag${status === 'ปกติ' ? '' : ' bad'}">${esc(status)}</span>`;
+const table = (head, rows) => (rows.length ? `<div class="scroll"><table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '<p class="mute">ยังไม่มีข้อมูล</p>');
+
+const building = (id) => db.buildings.find((b) => b.id === id);
+const buildingName = (id) => (building(id) || { name: '-' }).name;
+const buildingList = () => db.buildings.map((b) => [b.id, b.name]);
+const roomsOf = (id) => db.rooms.filter((r) => r.buildingId === id).sort((a, b) => a.number.localeCompare(b.number, 'th', { numeric: true }));
+const roomList = (id) => roomsOf(id).map((r) => [r.number, r.number + ' ' + r.name]);
+const personName = (email) => (db.people.find((p) => p.email === email) || { name: email }).name;
+const json = (s) => { try { return JSON.parse(s) || {}; } catch (e) { return {}; } };
+
+const STRUCTURE = ['ฐานราก', 'เสาและคาน', 'พื้น', 'ผนัง', 'โครงหลังคา', 'วัสดุมุง', 'ฝ้าเพดาน', 'บันได'];
+const SYSTEMS = ['ไฟฟ้า', 'ประปาและสุขาภิบาล', 'ป้องกันอัคคีภัย', 'ปรับอากาศ', 'เครือข่ายและกล้อง', 'สายล่อฟ้า'];
+
+const TITLES = { home: 'ภาพรวม', buildings: 'ทะเบียนอาคาร', building: 'ทะเบียนอาคาร', assets: 'ทะเบียนครุภัณฑ์', asset: 'ทะเบียนครุภัณฑ์', receive: 'รับครุภัณฑ์', settings: 'ตั้งค่า' };
+
+function go(next) {
+  page = next;
+  message('');
+  // แบนเนอร์ผสานเมนูเฉพาะหน้าภาพรวม หน้าอื่นใช้แถบเมนูทึบ
+  $('.hero').hidden = page.name !== 'home';
+  $('#heroTitle').textContent = 'ภาพรวม ปีงบ ' + db.fy;
+  $('#heroText').textContent = db.me.role + ' · ' + db.me.area;
+  const tab = { building: 'buildings', asset: 'assets', receive: 'assets' }[page.name] || page.name;
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.go === tab));
+  document.title = TITLES[page.name] + ' · School Care';
+  VIEWS[page.name]();
+  scrollTo(0, 0);
+}
+
+// ---------- หน้าต่าง ๆ ----------
+
+const VIEWS = {
+  home() {
+    const total = Object.values(db.counts).reduce((s, c) => ({ total: s.total + c.total, bad: s.bad + c.bad }), { total: 0, bad: 0 });
+    const mine = db.duties.filter((d) => d.email === db.me.email && d.fy === String(db.fy));
+    $('#view').innerHTML = `
+      <div class="grid">
+        <div class="card"><span class="big">${db.buildings.length}</span>อาคาร</div>
+        <div class="card"><span class="big">${db.rooms.length}</span>ห้อง</div>
+        <div class="card"><span class="big">${total.total.toLocaleString('th-TH')}</span>ครุภัณฑ์</div>
+        <div class="card"><span class="big">${total.bad.toLocaleString('th-TH')}</span>ไม่อยู่ในสภาพปกติ</div>
+      </div>
+      <div class="card"><h2>ความรับผิดชอบของฉัน ปีงบ ${db.fy}</h2>
+      ${table(['อาคาร', 'ห้อง', 'รับผิดชอบตาม'], mine.map((d) => `<tr><td><button class="link" data-building="${esc(d.buildingId)}">${esc(buildingName(d.buildingId))}</button></td><td>${esc(d.room || 'ทั้งอาคาร')}</td><td>${esc(d.basis + ' ' + d.unit)}</td></tr>`))}</div>`;
+  },
+
+  buildings() {
+    $('#view').innerHTML = `
+      <div class="row card"><h1>ทะเบียนอาคาร</h1>${db.me.editBuildings ? '<button class="primary" data-edit="building">เพิ่มอาคาร</button>' : ''}</div>
+      <div class="grid">${db.buildings.map((b) => {
+    const c = db.counts[b.id] || { total: 0, bad: 0 };
+    return `<button class="card tile" data-building="${esc(b.id)}"><h3>${esc(b.name)}</h3><span class="mute">${esc(b.id)} · ${roomsOf(b.id).length} ห้อง · ครุภัณฑ์ ${c.total}${c.bad ? ' · ไม่ปกติ ' + c.bad : ''}</span></button>`;
+  }).join('') || '<p class="mute">ยังไม่มีอาคาร</p>'}</div><div id="form"></div>`;
+  },
+
+  building() {
+    const b = building(page.id);
+    if (!b) return go({ name: 'buildings' });
+    const facts = [['ประเภท', b.type], ['แบบรูปรายการ', b.plan], ['จำนวนชั้น', b.floors], ['พื้นที่ใช้สอย (ตร.ม.)', b.area],
+      ['ขนาด (ม.)', b.width && b.length ? b.width + ' × ' + b.length : ''], ['ปีงบที่ได้รับ', b.fy], ['ปีที่สร้างเสร็จ', b.built],
+      ['งบก่อสร้าง (บาท)', b.budget && Number(b.budget).toLocaleString('th-TH')], ['แหล่งเงิน', b.source], ['การใช้ประโยชน์', b.use],
+      ['ทะเบียนราชพัสดุ', b.treasuryNo], ['หมายเหตุ', b.note]];
+    const rows = (o) => Object.entries(json(o)).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`);
+    const duties = db.duties.filter((d) => d.buildingId === b.id && d.fy === String(db.fy));
+    $('#view').innerHTML = `
+      <div class="card"><div class="row"><h1>${esc(b.name)}</h1><div>
+        <button data-assets="${esc(b.id)}">ครุภัณฑ์ในอาคาร</button> ${db.me.editBuildings ? '<button class="primary" data-edit="building">แก้ไข</button>' : ''}</div></div>
+        <div class="scroll"><table><tbody>${facts.filter((f) => f[1]).map((f) => `<tr><th>${f[0]}</th><td>${esc(f[1])}</td></tr>`).join('')}</tbody></table></div></div>
+      ${['structure', 'systems'].map((k) => (rows(b[k]).length ? `<div class="card"><h2>${k === 'structure' ? 'โครงสร้างและวัสดุ' : 'ระบบประกอบอาคาร'}</h2><table><tbody>${rows(b[k]).join('')}</tbody></table></div>` : '')).join('')}
+      <div id="form"></div>
+      <div class="card"><div class="row"><h2>ห้อง</h2>${db.me.editBuildings ? '<button data-edit="room">เพิ่มห้อง</button>' : ''}</div>
+        ${table(['เลขห้อง', 'ชื่อห้อง', 'ชั้น', 'หน่วยงานที่ใช้', ''], roomsOf(b.id).map((r) => `<tr><td><button class="link" data-assets="${esc(b.id)}" data-room="${esc(r.number)}">${esc(r.number)}</button></td><td>${esc(r.name)}</td><td>${esc(r.floor)}</td><td>${esc(r.unit)}</td><td>${db.me.editBuildings ? `<button class="link" data-edit="room" data-id="${esc(r.id)}">แก้ไข</button>` : ''}</td></tr>`))}</div>
+      <div class="card"><h2>ผู้รับผิดชอบ ปีงบ ${db.fy}</h2>
+        ${table(['ห้อง', 'ผู้รับผิดชอบ', 'รับผิดชอบตาม', ''], duties.map((d) => `<tr><td>${esc(d.room || 'ทั้งอาคาร')}</td><td>${esc(personName(d.email))}</td><td>${esc(d.basis + ' ' + d.unit)}</td><td>${db.me.manageDuties ? `<button class="link danger" data-unduty="${esc(d.id)}">ยกเลิก</button>` : ''}</td></tr>`))}
+        ${db.me.manageDuties ? `<details><summary>มอบหมายผู้รับผิดชอบ</summary><form data-action="saveDuty"><input type="hidden" name="buildingId" value="${esc(b.id)}"><div class="fields">
+          ${input('fy', 'ปีงบประมาณ', db.fy, 'required')}${select('room', 'ห้อง', roomList(b.id), '', 'ทั้งอาคาร')}${select('email', 'ผู้รับผิดชอบ', db.people.map((p) => [p.email, p.name]), '', 'เลือก', 'required')}
+          ${select('basis', 'รับผิดชอบตาม', db.lists.basis, '', 'เลือก', 'required')}${input('unit', 'ชื่อกลุ่มสาระหรือกลุ่มงาน', '')}</div>
+          <p class="mute">เลือกได้เฉพาะคนที่เพิ่มไว้ในเมนูตั้งค่า</p><button class="primary">มอบหมาย</button></form></details>` : ''}</div>`;
+  },
+
+  assets() {
+    $('#view').innerHTML = `
+      <div class="card"><div class="row"><h1>ทะเบียนครุภัณฑ์</h1>${db.me.editAssets ? '<button class="primary" data-go="receive">รับครุภัณฑ์</button>' : ''}</div>
+        <form id="search" data-search><div class="fields">
+          ${input('q', 'ค้นด้วยเลขหรือชื่อ', filter.q, 'type="search"')}${select('buildingId', 'อาคาร', buildingList(), filter.buildingId, 'ทุกอาคาร')}
+          ${select('status', 'สภาพ', db.lists.statuses, filter.status, 'ทุกสภาพ')}</div><button class="primary">ค้นหา</button>
+          ${filter.room ? ` <span class="mute">เฉพาะห้อง ${esc(filter.room)}</span>` : ''}</form></div>
+      <div class="card" id="results"><p class="mute">กำลังโหลด…</p></div>`;
+    busy(null, async () => {
+      const res = await call_('findAssets', filter);
+      if (page.name !== 'assets') return;
+      $('#results').innerHTML = `<p class="mute">พบ ${res.total.toLocaleString('th-TH')} รายการ</p>
+        ${table(['เลขครุภัณฑ์', 'ชื่อ', 'อาคาร', 'ห้อง', 'สภาพ'], res.items.map((a) => `<tr><td><button class="link" data-asset="${esc(a.id)}">${esc(a.code || '(ไม่มีเลข)')}</button></td><td>${esc(a.name)}</td><td>${esc(buildingName(a.buildingId))}</td><td>${esc(a.room)}</td><td>${tag(a.status)}</td></tr>`))}
+        ${res.pages > 1 ? `<div class="row"><button data-page="${res.page - 1}"${res.page === 1 ? ' disabled' : ''}>ก่อนหน้า</button><span class="mute">หน้า ${res.page} จาก ${res.pages}</span><button data-page="${res.page + 1}"${res.page === res.pages ? ' disabled' : ''}>ถัดไป</button></div>` : ''}`;
+    });
+  },
+
+  asset() {
+    const { asset: a, history } = page.data;
+    const facts = [['เลขเดิม', a.oldCode], ['ปีงบประมาณ', a.fy || 'ไม่ทราบ'], ['อาคาร', buildingName(a.buildingId)], ['ห้อง', a.room], ['หน่วยนับ', a.unit],
+      ['ราคา (บาท)', a.price && Number(a.price).toLocaleString('th-TH')], ['วันที่ได้มา', a.acquired], ['อายุใช้งาน (ปี)', a.life],
+      ['มูลค่าสุทธิโดยประมาณ (บาท)', a.net && Number(a.net).toLocaleString('th-TH')], ['หน่วยงาน', a.department], ['ผู้ใช้', a.keeper], ['หมายเหตุ', a.note]];
+    $('#view').innerHTML = `
+      <div class="card"><div class="row"><div><h1>${esc(a.name)}</h1><p>${esc(a.code || '(ไม่มีเลข)')} ${tag(a.status)}</p></div><button data-go="assets">กลับไปรายการ</button></div>
+        <table><tbody>${facts.filter((f) => f[1]).map((f) => `<tr><th>${f[0]}</th><td>${esc(f[1])}</td></tr>`).join('')}</tbody></table></div>
+      ${db.me.editAssets ? `<div class="card"><details><summary>แก้ข้อมูลและสภาพ</summary><form data-action="saveAsset"><input type="hidden" name="id" value="${esc(a.id)}"><div class="fields">
+          ${input('name', 'ชื่อครุภัณฑ์', a.name, 'required')}${select('status', 'สภาพ', db.lists.statuses, a.status)}${input('unit', 'หน่วยนับ', a.unit)}${input('price', 'ราคา (บาท)', a.price, 'inputmode="decimal"')}
+          ${input('acquired', 'วันที่ได้มา', a.acquired, 'type="date"')}${input('life', 'อายุใช้งาน (ปี)', a.life, 'inputmode="numeric"')}${input('department', 'หน่วยงาน', a.department)}${input('keeper', 'ผู้ใช้', a.keeper)}${input('note', 'หมายเหตุ', a.note)}
+        </div><button class="primary">บันทึก</button></form></details>
+        <details><summary>ย้ายห้อง (เลขครุภัณฑ์คงเดิม)</summary><form data-action="moveAsset"><input type="hidden" name="id" value="${esc(a.id)}"><div class="fields">
+          ${select('buildingId', 'อาคาร', buildingList(), a.buildingId, 'เลือก', 'required data-rooms')}${select('room', 'ห้อง', roomList(a.buildingId), '', 'เลือก', 'required')}${input('reason', 'เหตุผลการย้าย', '', 'required')}
+        </div><button class="primary">ย้าย</button></form></details></div>` : ''}
+      <div class="card"><h2>ประวัติประจำครุภัณฑ์</h2>${table(['เวลา', 'รายการ', 'รายละเอียด', 'ผู้ทำรายการ'], history.map((h) => `<tr><td>${esc(h.at)}</td><td>${esc(h.action)}</td><td>${esc(h.detail)}</td><td>${esc(personName(h.who))}</td></tr>`))}</div>`;
+  },
+
+  receive() {
+    $('#view').innerHTML = `
+      <form class="card" data-action="receiveAssets"><h1>รับครุภัณฑ์</h1>
+        <p class="mute">ระบบออกเลขต่อจากเลขล่าสุดของชนิดเดียวกันในปีงบประมาณเดียวกัน</p><div class="fields">
+        ${select('typeCode', 'ชนิดครุภัณฑ์', db.types.map((t) => [t.code, t.code + ' ' + t.name]), '', 'เลือก', 'required')}${input('name', 'ชื่อครุภัณฑ์ (เว้นว่างใช้ชื่อชนิด)', '')}
+        ${input('fy', 'ปีงบประมาณ', db.fy, 'required')}${input('count', 'จำนวน', '1', 'required inputmode="numeric"')}
+        ${select('buildingId', 'อาคาร', buildingList(), '', 'เลือก', 'required data-rooms')}${select('room', 'ห้อง', [], '', 'เลือก', 'required')}
+        ${input('price', 'ราคาต่อหน่วย (บาท)', '', 'inputmode="decimal"')}${input('acquired', 'วันที่ได้มา', '', 'type="date"')}${input('life', 'อายุใช้งาน (ปี)', '', 'inputmode="numeric"')}
+        ${input('department', 'หน่วยงาน', '')}${input('keeper', 'ผู้ใช้', '')}${input('note', 'หมายเหตุ', '')}
+        </div><button class="primary">บันทึกและออกเลข</button></form><div id="done"></div>`;
+  },
+
+  settings() {
+    $('#view').innerHTML = `
+      <div class="card"><h2>รหัสผ่านของฉัน</h2><form data-password><div class="fields">
+        ${input('current', 'รหัสผ่านเดิม', '', 'type="password" required autocomplete="current-password"')}
+        ${input('password', 'รหัสผ่านใหม่', '', 'type="password" required autocomplete="new-password"')}
+        ${input('confirm', 'รหัสผ่านใหม่อีกครั้ง', '', 'type="password" required autocomplete="new-password"')}</div><button class="primary">เปลี่ยนรหัสผ่าน</button></form></div>
+      ${db.staff ? `<div class="card"><h2>ผู้ใช้และสิทธิ์</h2>
+        ${table(['ชื่อ', 'อีเมล', 'ระดับ', 'สายงาน', ''], db.staff.map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.email)}</td><td>${esc(s.role)}</td><td>${esc(s.area)}</td><td><button class="link" data-staff="${esc(s.email)}">แก้ไข</button> <button class="link danger" data-remove="${esc(s.email)}">ลบ</button></td></tr>`))}
+        <div id="form"></div><p><button data-staff="">เพิ่มผู้ใช้</button></p></div>` : ''}`;
+  },
+};
+
+// ---------- แบบฟอร์มเพิ่มและแก้ไข ----------
+
+function showForm(html) {
+  $('#form').innerHTML = html;
+  $('#form').scrollIntoView({ block: 'nearest' });
+}
+
+function buildingForm() {
+  const b = page.name === 'building' ? building(page.id) : {};
+  const group = (title, key, list) => `<h3 class="wide">${title}</h3>${list.map((k) => input(key + '.' + k, k, json(b[key])[k])).join('')}`;
+  showForm(`<form class="card" data-action="saveBuilding"><h2>${b.id ? 'แก้ไขอาคาร' : 'เพิ่มอาคาร'}</h2><input type="hidden" name="id" value="${esc(b.id)}"><div class="fields">
+    ${input('name', 'ชื่ออาคาร', b.name, 'required')}${input('type', 'ประเภท', b.type)}${input('plan', 'แบบรูปรายการ', b.plan)}${input('floors', 'จำนวนชั้น', b.floors, 'inputmode="numeric"')}
+    ${input('area', 'พื้นที่ใช้สอย (ตร.ม.)', b.area, 'inputmode="decimal"')}${input('width', 'กว้าง (ม.)', b.width, 'inputmode="decimal"')}${input('length', 'ยาว (ม.)', b.length, 'inputmode="decimal"')}
+    ${input('fy', 'ปีงบที่ได้รับ', b.fy, 'inputmode="numeric"')}${input('built', 'ปีที่สร้างเสร็จ', b.built, 'inputmode="numeric"')}${input('budget', 'งบก่อสร้าง (บาท)', b.budget, 'inputmode="decimal"')}
+    ${input('source', 'แหล่งเงิน', b.source)}${input('use', 'การใช้ประโยชน์', b.use)}${input('treasuryNo', 'ทะเบียนราชพัสดุ', b.treasuryNo)}${input('note', 'หมายเหตุ', b.note)}
+    ${group('โครงสร้างและวัสดุ', 'structure', STRUCTURE)}${group('ระบบประกอบอาคาร', 'systems', SYSTEMS)}</div><button class="primary">บันทึก</button></form>`);
+}
+
+function roomForm(id) {
+  const r = db.rooms.find((x) => x.id === id) || {};
+  showForm(`<form class="card" data-action="saveRoom"><h2>${r.id ? 'แก้ไขห้อง ' + esc(r.number) : 'เพิ่มห้อง'}</h2><input type="hidden" name="id" value="${esc(r.id)}"><input type="hidden" name="buildingId" value="${esc(page.id)}"><div class="fields">
+    ${r.id ? '' : input('number', 'เลขห้อง', '', 'required')}${input('name', 'ชื่อห้อง', r.name)}${input('floor', 'ชั้น', r.floor)}${input('unit', 'หน่วยงานที่ใช้', r.unit)}${input('kind', 'ประเภทห้อง', r.kind)}
+    </div><button class="primary">บันทึก</button></form>`);
+}
+
+function staffForm(email) {
+  const s = db.staff.find((x) => x.email.toLowerCase() === email.toLowerCase()) || {};
+  showForm(`<form data-action="saveStaff"><h3>${s.email ? 'แก้ไขผู้ใช้' : 'เพิ่มผู้ใช้'}</h3><div class="fields">
+    ${input('email', 'อีเมลโรงเรียน', s.email, 'type="email" required' + (s.email ? ' readonly' : ''))}${input('name', 'ชื่อ-สกุล', s.name, 'required')}${input('position', 'ตำแหน่ง', s.position)}
+    ${select('role', 'ระดับ', db.lists.roles, s.role, 'เลือก', 'required')}${select('area', 'สายงาน', db.lists.areas, s.area, 'เลือก', 'required')}
+    </div><button class="primary">บันทึก</button></form>`);
+}
+
+// ---------- การกดและการส่งแบบฟอร์ม ----------
+
+async function openAsset(id) { go({ name: 'asset', data: await call_('getAsset', id) }); }
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || !db || b.type === 'submit' && b.form) return;
+  const d = b.dataset;
+  if (d.go) { if (d.go === 'assets' && b.closest('nav')) filter = { q: '', buildingId: '', status: '', page: 1 }; return go({ name: d.go }); }
+  if (d.building) return go({ name: 'building', id: d.building });
+  if (d.assets) { filter = { q: '', buildingId: d.assets, room: d.room || '', status: '', page: 1 }; return go({ name: 'assets' }); }
+  if (d.asset) return busy(b, () => openAsset(d.asset));
+  if (d.page) { filter.page = Number(d.page); return go({ name: 'assets' }); }
+  if (d.edit === 'building') return buildingForm();
+  if (d.edit === 'room') return roomForm(d.id);
+  if (d.staff !== undefined) return staffForm(d.staff);
+  const remove = d.unduty ? ['removeDuty', d.unduty] : d.remove ? ['removeStaff', d.remove] : null;
+  if (!remove) return;
+  if (!d.armed) { d.armed = '1'; b.textContent = 'กดอีกครั้งเพื่อยืนยัน'; return; }
+  busy(b, async () => { db = await call_(...remove); go(page); });
+});
+
+// อาคารเปลี่ยน รายการห้องเปลี่ยนตาม
+document.addEventListener('change', (e) => {
+  if (e.target.matches('[data-rooms]')) e.target.form.elements.room.innerHTML = options(roomList(e.target.value), '', 'เลือก');
+});
+
+document.addEventListener('submit', (e) => {
+  const form = e.target;
+  if (!form.closest('#view')) return;
+  e.preventDefault();
+  const f = readForm(form);
+  if ('search' in form.dataset) { filter = { ...f, room: f.buildingId === filter.buildingId ? filter.room : '', page: 1 }; return go({ name: 'assets' }); }
+  if ('password' in form.dataset) {
+    if (weak(f)) return message(weak(f), true);
+    return busy(e.submitter, async () => {
+      const res = await call_('staffChangePassword', await passwordKey(db.me.email, f.current), await passwordKey(db.me.email, f.password), !!session.remember);
+      setSession({ ...res, remember: session.remember });
+      form.reset();
+      message('เปลี่ยนรหัสผ่านแล้ว');
+    });
+  }
+  // ช่องชื่อ structure.ฐานราก รวมเป็น object
+  const input_ = {};
+  Object.entries(f).forEach(([k, v]) => {
+    const [a, b] = k.split('.');
+    if (b) (input_[a] || (input_[a] = {}))[b] = v; else input_[a] = v;
+  });
+  const action = form.dataset.action;
+  busy(e.submitter, async () => {
+    const res = await call_(action, input_);
+    if (action === 'receiveAssets') {
+      db = await call_('staffLoad');
+      form.reset();
+      $('#done').innerHTML = `<div class="card"><h2>ออกเลขแล้ว ${res.length} รายการ</h2><ul>${res.map((a) => `<li><button class="link" data-asset="${esc(a.id)}">${esc(a.code)}</button></li>`).join('')}</ul></div>`;
+      return message('บันทึกครุภัณฑ์แล้ว');
+    }
+    if (action === 'saveAsset' || action === 'moveAsset') {
+      db = await call_('staffLoad');
+      go({ name: 'asset', data: res });
+    } else {
+      db = res;
+      go(page);
+    }
+    message('บันทึกแล้ว');
+  });
+});
+
+if (session) start().catch((e) => { signedOut(); message(e.message, true); });
+else signedOut();

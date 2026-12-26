@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>School Care</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600&family=Prompt:wght@500;600&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><div class="in"><img class="logo" src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง"><div class="brand"><b>School Care</b><span>โรงเรียนบางพลีราษฎร์บำรุง</span></div>
+  <div class="me"><a class="button" href="staff.html">เจ้าหน้าที่</a></div></div></header>
+<div class="hero"><img src="img/banner.webp" alt=""><div><h1>School Care</h1><p>ดูแลอาคาร สถานที่ และครุภัณฑ์ของโรงเรียน</p></div></div>
+<div id="msg" role="alert" hidden></div>
+<main>
+  <form id="user" class="card narrow" hidden>
+    <h2>ผู้ใช้งานทั่วไป</h2>
+    <p class="mute">ใช้อีเมลโรงเรียน ไม่ต้องใช้รหัสผ่าน เครื่องนี้จะจำข้อมูลไว้</p>
+    <label>อีเมลโรงเรียน<input name="email" type="email" required pattern="[^@\s]+@bp-school\.ac\.th" title="ใช้อีเมล @bp-school.ac.th" autocomplete="email"></label>
+    <label>ชื่อ-สกุล<input name="name" required maxlength="100" autocomplete="name"></label>
+    <label>ตำแหน่ง<input name="position" maxlength="100"></label>
+    <label>สังกัด<input name="department" maxlength="100"></label>
+    <label>เบอร์ติดต่อ<input name="phone" type="tel" maxlength="20" autocomplete="tel"></label>
+    <button class="primary">บันทึก</button>
+  </form>
+  <div id="hello" class="card narrow" hidden>
+    <h2 id="helloName"></h2>
+    <p class="mute" id="helloEmail"></p>
+    <p>การแจ้งซ่อมจะเปิดใช้ในระยะถัดไป</p>
+    <button type="button" id="change">เปลี่ยนผู้ใช้</button>
+  </div>
+</main>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="index.js"></script>
+</body>
+</html>

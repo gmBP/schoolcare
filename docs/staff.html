@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>School Care · เจ้าหน้าที่</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600&family=Prompt:wght@500;600&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><div class="in"><img class="logo" src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง"><div class="brand"><b>School Care</b><span>ส่วนเจ้าหน้าที่</span></div>
+  <nav hidden aria-label="เมนูหลัก"><button data-go="home">ภาพรวม</button><button data-go="buildings">อาคาร</button><button data-go="assets">ครุภัณฑ์</button><button data-go="settings">ตั้งค่า</button></nav>
+  <div class="me"><a href="index.html" class="button" id="back">หน้าแรก</a><span id="who"></span><button id="signout" hidden>ออกจากระบบ</button></div></div></header>
+<div class="hero"><img src="img/banner.webp" alt=""><div><h1 id="heroTitle">เจ้าหน้าที่</h1><p id="heroText">เข้าใช้งานด้วยอีเมลโรงเรียนและรหัสผ่าน</p></div></div>
+<div id="msg" role="alert" hidden></div>
+<main>
+  <form id="ask" class="card narrow" hidden>
+    <h2>เข้าส่วนเจ้าหน้าที่</h2>
+    <label>อีเมลโรงเรียน<input name="email" type="email" required autocomplete="username"></label>
+    <label>รหัสผ่าน<input name="password" type="password" required autocomplete="current-password"></label>
+    <label><input type="checkbox" name="remember" value="yes">จำการเข้าใช้ในเครื่องนี้ 30 วัน</label>
+    <button class="primary">เข้าใช้งาน</button>
+    <p><button type="button" class="link" id="forgot">ตั้งรหัสผ่านครั้งแรก หรือลืมรหัสผ่าน</button></p>
+  </form>
+  <form id="verify" class="card narrow" hidden>
+    <h2>ตั้งรหัสผ่าน</h2>
+    <label>รหัส 8 หลักจากอีเมล<input name="code" inputmode="numeric" required autocomplete="one-time-code"></label>
+    <label>รหัสผ่านใหม่ (อย่างน้อย 8 ตัว มีตัวอักษรและตัวเลข)<input name="password" type="password" required autocomplete="new-password"></label>
+    <label>รหัสผ่านใหม่อีกครั้ง<input name="confirm" type="password" required autocomplete="new-password"></label>
+    <button class="primary">ตั้งรหัสผ่านและเข้าใช้งาน</button>
+    <p><button type="button" class="link" id="again">กลับไปหน้าเข้าใช้งาน</button></p>
+  </form>
+  <div id="view"></div>
+</main>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="staff.js"></script>
+</body>
+</html>
