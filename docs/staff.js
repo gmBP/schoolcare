@@ -46,7 +46,7 @@ function signedOut() {
   $('#demoLogin').hidden = !demo;
   $('#who').textContent = '';
   $('#heroTitle').textContent = 'เจ้าหน้าที่';
-  $('#heroText').textContent = 'เข้าใช้งานด้วยอีเมลโรงเรียนและรหัสผ่าน';
+  $('#heroText').textContent = demo ? 'เลือกระดับผู้ใช้เพื่อลองใช้งาน' : 'เข้าใช้งานด้วยอีเมลโรงเรียนและรหัสผ่าน';
 }
 
 async function start() {
@@ -349,7 +349,6 @@ if (demo) {
     const b = e.target.closest('[data-demo]');
     if (b) busy(b, async () => { setSession(demo.signIn(b.dataset.demo)); await start(); });
   };
-  $('#heroText').textContent = 'เลือกระดับผู้ใช้เพื่อลองใช้งาน';
 }
 if (session) start().catch((e) => { signedOut(); message(e.message, true); });
 else signedOut();
