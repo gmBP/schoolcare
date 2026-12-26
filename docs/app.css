@@ -1,4 +1,4 @@
-:root{--o:#FE8315;--bar-bg:#d35f00;--od:#c85f00;--c:#3A3A40;--bg:#f4f4f6;--line:#e2e2e7;--mute:#6d6d76;--bad:#b3261e;--ok:#1c6b3c}
+:root{--o:#f97316;--od:#c2410c;--c:#111827;--bg:#f6f7f9;--line:#e5e7eb;--mute:#6b7280;--bad:#b3261e;--ok:#1c6b3c}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;font:16px/1.55 "Noto Sans Thai",sans-serif;color:var(--c);background:var(--bg);overflow-x:clip}
@@ -7,47 +7,47 @@ h1{font-size:1.5rem}h2{font-size:1.15rem}h3{font-size:1rem}
 a{color:var(--od)}
 /* ส่วนหัวโครงเดียวกับระบบจองรถและจองห้อง */
 .in,main{max-width:1760px;margin:0 auto;padding-inline:clamp(24px,2.4vw,48px)}
-header{position:sticky;top:0;z-index:5;background:var(--bar-bg);color:#fff;transition:background .2s}
+header{position:sticky;top:0;z-index:5;background:#ffffffeb;color:var(--c);box-shadow:0 1px 0 var(--line);backdrop-filter:blur(12px);transition:background .2s}
 header .in{display:flex;align-items:center;gap:14px;min-height:72px}
-.logo{height:48px;width:52px;object-fit:contain;background:#fff;border-radius:10px;padding:3px}
+.logo{height:48px;width:52px;object-fit:contain;background:#fff;border-radius:12px;padding:3px;box-shadow:0 1px 6px #1118271f}
 .brand{white-space:nowrap;flex:none}
 .brand b{display:block;font:600 17px/1.3 Prompt,"Noto Sans Thai",sans-serif}
-.brand span{display:block;font-size:13px;color:#fff3e6}
+.brand span{display:block;font-size:13px;color:var(--mute)}
 nav{display:flex;gap:4px;margin:0 auto;flex:none}
-nav button{display:flex;align-items:center;gap:8px;background:none;border:0;color:#fff;font-weight:500;padding:8px 14px;white-space:nowrap}
-nav button:hover{background:#ffffff1a}
-nav button.on,nav button.on:hover{background:#fff;color:var(--od);font-weight:600}
+nav button{display:flex;align-items:center;gap:8px;background:none;border:0;border-radius:99px;color:#4b5563;font-weight:500;padding:8px 14px;white-space:nowrap}
+nav button:hover{background:#f3f4f6}
+nav button.on,nav button.on:hover{background:#fff1e6;color:var(--od);font-weight:600}
 nav svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .me{display:flex;align-items:center;gap:10px;font-size:14px;margin-left:auto;flex:none}
 nav:not([hidden])+.me{margin-left:0}
 .me span{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.me button,.me .button{background:none;color:#fff;border-color:#ffffff73;min-height:40px;padding:6px 14px;white-space:nowrap}
+.me button,.me .button{background:#fff;color:var(--c);border-color:#d1d5db;border-radius:99px;min-height:40px;padding:6px 14px;white-space:nowrap}
 /* แบนเนอร์เลื่อนขึ้นไปอยู่ใต้แถบบน ภาพอยู่ขวาและจางเข้าหาสีพื้น */
 :root{--bar:72px;--pic:min(72vw,1500px)}
-.hero{position:relative;overflow:hidden;background:linear-gradient(160deg,#d35f00,#f07a0c 60%,#ff9a2e);color:#fff;margin-top:calc(-1*var(--bar))}
-.hero::before{content:"";position:absolute;z-index:1;inset:0 0 auto;height:150px;background:linear-gradient(#c25500e6,#d35f00bf 42%,transparent)}
+.hero{position:relative;overflow:hidden;background:linear-gradient(120deg,#fff 30%,#fff7ed);margin-top:calc(-1*var(--bar))}
+.hero::before{content:"";position:absolute;z-index:1;inset:0 0 auto;height:150px;background:linear-gradient(#fff,#ffffffcc 45%,transparent)}
 .banner{position:absolute;right:0;top:0;width:var(--pic);height:100%;object-fit:cover;object-position:100% 100%;-webkit-mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.35) 10%,#000 26%);mask-image:linear-gradient(90deg,transparent,rgba(0,0,0,.35) 10%,#000 26%)}
 .hero .in{position:relative;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:20px;min-height:calc(var(--pic)*.36 + var(--bar));padding-block:calc(var(--bar) + 16px) 24px}
 .hero .in>*{width:calc(30vw - 24px);max-width:470px}
-:root:not(.scrolled) body:has(.hero:not([hidden])) header{background:none}
-.hero h1{font-size:34px;margin:0 0 8px}
-.hero p{margin:0;color:#fff}
+:root:not(.scrolled) body:has(.hero:not([hidden])) header{background:none;box-shadow:none;backdrop-filter:none}
+.hero h1{font-size:34px;font-weight:600;letter-spacing:-.01em;margin:0 0 8px}
+.hero p{margin:0;color:#4b5563}
 .hero .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
-.hero .actions button{background:#fff;border-color:#fff;color:var(--od);font-weight:600}
-.hero .actions button+button{background:#8a3d0080;color:#fff;border-color:#ffffffa6}
-.hero .actions button:disabled{opacity:1;background:#ffffffd9;color:var(--mute)}
+.hero .actions button{background:var(--o);border-color:var(--o);color:#fff;font-weight:600}
+.hero .actions button+button{background:#fff;color:var(--c);border-color:#d1d5db}
+.hero .actions button:disabled{opacity:1;background:#fff;border-color:#d1d5db;color:var(--mute)}
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.kpi{background:#8f4000bf;border-radius:14px;padding:12px 16px}
+.kpi{background:#ffffffd9;border:1px solid var(--line);border-radius:16px;padding:12px 16px;box-shadow:0 8px 24px #1118271f;backdrop-filter:blur(8px)}
 .kpi b{display:block;font-size:30px;line-height:1.2;font-variant-numeric:tabular-nums}
 .kpi span{font-size:14px;display:block;line-height:1.35}
-.kpi.warn b{color:#ffe48a}
+.kpi.warn b{color:var(--od)}
 main{padding-top:24px;padding-bottom:40px}
 .login{max-width:440px;margin:24px auto;padding:30px}
 .login>img{display:block;height:110px;margin:0 auto 14px}
 .login h1,.login>h2{text-align:center}
 .login>button.primary{display:block;width:100%;min-height:50px}
 .names{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
-.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.card{background:#fff;border:1px solid #eceef2;border-radius:18px;box-shadow:0 1px 2px #1118270d,0 8px 24px #1118270a;padding:18px;margin-bottom:16px}
 .narrow{max-width:420px;margin-left:auto;margin-right:auto}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));margin-bottom:16px}
 .grid>*{margin:0}
@@ -58,11 +58,11 @@ main{padding-top:24px;padding-bottom:40px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;justify-content:space-between}
 .row h1,.row h2{margin:0}
 label{display:block;font-size:.85rem;color:var(--mute);margin-bottom:10px}
-input,select,textarea{display:block;width:100%;font:inherit;color:var(--c);border:1px solid #c9c9d1;border-radius:9px;padding:8px 10px;background:#fff}
+input,select,textarea{display:block;width:100%;font:inherit;color:var(--c);border:1px solid #d1d5db;border-radius:12px;padding:8px 12px;background:#fff}
 input[type=checkbox]{display:inline;width:auto;margin-right:6px}
 .fields{display:grid;gap:0 12px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
 .wide{grid-column:1/-1}
-button,.button{font:inherit;cursor:pointer;border:1px solid #c9c9d1;border-radius:9px;background:#fff;color:var(--c);padding:8px 14px;text-decoration:none;display:inline-block}
+button,.button{font:inherit;cursor:pointer;border:1px solid #d1d5db;border-radius:12px;background:#fff;color:var(--c);padding:8px 14px;text-decoration:none;display:inline-block}
 button.primary,.button.primary{background:var(--o);border-color:var(--o);color:#fff;font-weight:600}
 button.link{border:0;background:none;color:var(--od);padding:0;text-align:left;text-decoration:underline}
 button.danger{color:var(--bad)}
@@ -80,13 +80,14 @@ details summary{cursor:pointer;color:var(--od);margin-bottom:10px}
 @media(max-width:940px){
   :root{--bar:64px;--pic:100vw}
   .in,main{padding-inline:16px}
+  header{backdrop-filter:none;background:#fff}
   header .in{min-height:var(--bar)}
   .brand{flex:0 1 auto}.brand span{display:none}
   .logo{height:42px;width:46px}
   .me{margin-left:auto!important}
-  header .me button,header .me .button{background:#8a3d0066}
+  header .me button,header .me .button{background:#fff}
   /* แถบลอย ปุ่มที่เลือกขยายเป็นแคปซูล ปุ่มอื่นมีชื่อเล็กใต้ไอคอน */
-  nav{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:520px;margin:0 auto!important;gap:2px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:24px;box-shadow:0 10px 30px #3a3a4047;z-index:6}
+  nav{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:520px;margin:0 auto!important;gap:2px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:24px;box-shadow:0 10px 30px #11182733;z-index:6}
   nav button,nav button:hover{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:1px;min-height:52px;padding:4px 2px;border-radius:18px;font-size:11.5px;line-height:1.3;background:none;color:var(--mute)}
   nav button.on,nav button.on:hover{flex:1.9 1 0;flex-direction:row;gap:7px;padding:4px 10px;font-size:14.5px;background:var(--o);color:#fff}
   nav svg{width:24px;height:24px}
@@ -101,11 +102,11 @@ details summary{cursor:pointer;color:var(--od);margin-bottom:10px}
   .hero .in:has(.kpis:not(:empty)){padding-bottom:16px}
   .hero .in:has(.kpis:not(:empty)) .kpis{margin-top:calc(36vw + 4px);grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
   .hero:has(.kpis:not(:empty)) .banner{bottom:102px}
-  .kpi{min-height:84px;padding:10px 8px;background:#9a4500}
+  .kpi{min-height:84px;padding:10px 8px}
   .kpi b{font-size:24px}.kpi span{font-size:12.5px}
   #who{display:none}
   body:has(nav:not([hidden])) main{padding-bottom:110px}
 }
 #results td:first-child{white-space:nowrap}
-.demo{background:#fff1e3;border-bottom:1px solid #ffd3a8;text-align:center;padding:6px 16px;font-size:.86rem}
+.demo{background:#f8fafc;border-bottom:1px solid var(--line);text-align:center;padding:6px 16px;font-size:.86rem}
 #demoLogin .tile{margin-bottom:8px}
