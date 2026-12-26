@@ -203,6 +203,7 @@ document.addEventListener('click', (e) => {
   if (b) { editing = false; show(b.dataset.go); }
 });
 function showCodeText() {
+  $('#openMail').href = 'https://mail.google.com/mail/?authuser=' + encodeURIComponent(pending.user.email);
   $('#codeText').textContent = 'ส่งรหัสไปที่ ' + pending.user.email + ' แล้ว ถ้าไม่พบใน 1-2 นาที ให้ดูในจดหมายขยะ'
     + (demo && demo.lastCode() ? ' (โหมดทดลองไม่ส่งอีเมลจริง รหัสคือ ' + demo.lastCode() + ')' : '');
 }
@@ -212,6 +213,7 @@ async function sendCode(next) {
   setPending({ challenge, user: next, at: Date.now() });
   $('#code').reset();
   show();
+  scrollTo(0, 0);
 }
 
 /** บันทึกข้อมูลผู้แจ้งที่ยืนยันอีเมลแล้ว */

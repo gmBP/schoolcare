@@ -35,8 +35,11 @@
   </form>
   <form id="code" class="card login" hidden>
     <img src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง">
-    <h1>ยืนยันอีเมล</h1>
+    <h1>กรุณาไปที่อีเมลของท่าน</h1>
+    <div class="notice" role="status"><b>ยังลงทะเบียนไม่เสร็จ</b> ต้องยืนยันตัวตนด้วยรหัสที่ส่งไปทางอีเมลก่อน</div>
     <p id="codeText"></p>
+    <ol><li>กด "เปิดอีเมล" แล้วหาอีเมลจาก School Care</li><li>จำหรือคัดลอกรหัส 8 หลัก</li><li>กลับมาหน้านี้ กรอกรหัส แล้วกดยืนยัน</li></ol>
+    <p><a class="button block" id="openMail" target="_blank" rel="noopener noreferrer">เปิดอีเมล</a></p>
     <label>รหัส 8 หลักจากอีเมล<input name="code" inputmode="numeric" required autocomplete="one-time-code" maxlength="8"></label>
     <button class="primary">ยืนยันและลงทะเบียน</button>
     <p><button type="button" class="link" id="resend">ส่งรหัสใหม่</button> · <button type="button" class="link" id="wrong">แก้อีเมล</button></p>

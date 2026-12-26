@@ -193,6 +193,9 @@ details summary{cursor:pointer;color:var(--od);margin-bottom:10px}
   .sticker{page:sticker;border:0;margin:0;width:100mm;height:149.8mm;break-after:page}
   .sticker:last-child{break-after:auto}
 }
+.notice{background:#fff4e0;border:1px solid #f5c26b;color:#7a4600;border-radius:12px;padding:12px 14px;text-align:center}
+.notice b{display:block;font-size:1.05rem}
+a.button.block{display:flex;align-items:center;justify-content:center;text-decoration:none}
 /* คอลัมน์ตามต้นแบบ */
 .cols{display:grid;gap:0 16px;align-items:start;grid-template-columns:repeat(3,minmax(0,1fr))}
 .cols.c2{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.cols.half{grid-template-columns:repeat(2,minmax(0,1fr))}
