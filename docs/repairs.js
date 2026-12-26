@@ -75,18 +75,18 @@ function memoHtml(r, stats) {
   const line = (label, value) => `<span class="lb">${label}</span><span class="fill">${esc(value)}</span>`;
   const box = (on) => `<span class="box">${on ? '✓' : ''}</span>`;
   const title = (s) => (s.title === 'ผู้อำนวยการโรงเรียน' ? 'ผู้อำนวยการโรงเรียนบางพลีราษฎร์บำรุง' : s.title || s.role);
-  const sign = (name, position) => `<div class="sg">ลงชื่อ ${dots(36)}<br>(${name ? esc(name) : dots(38)})<br>${esc(position)}</div>`;
+  const sign = (name, position) => `<div class="sg">ลงชื่อ ${dots(47)}<br>(${name ? esc(name) : dots(46)})<br>${esc(position)}</div>`;
   const steps = r.steps.slice(1);
   const cell = (s, i) => {
     const last = i === steps.length - 1;
     const body = i === 0
-      ? `สาเหตุ ${r.opinion ? esc(r.opinion) : dots(38)}<br><span class="nw">${box(r.method === db.lists.methods[0])}ซ่อมเองได้</span> &nbsp;<span class="nw">${box(r.method === db.lists.methods[1])}ซื้อวัสดุ/อะไหล่</span> &nbsp;<span class="nw">${box(r.method === db.lists.methods[2])}จ้างช่างภายนอก</span><br>
-        ประมาณการ ${r.estimate ? money(r.estimate) : dots(22)} บาท<br>
+      ? `สาเหตุ ${r.opinion ? esc(r.opinion) : dots(74)}<br>${box(r.method === db.lists.methods[0])}ซ่อมเองได้ &nbsp;${box(r.method === db.lists.methods[1])}ซื้อวัสดุ/อะไหล่ &nbsp;${box(r.method === db.lists.methods[2])}จ้างช่างภายนอก<br>
+        ประมาณการ ${r.estimate ? money(r.estimate) : dots(32)} บาท<br>
         ${asset ? `ซ่อมครั้งที่ ${stats.times} · ค่าซ่อมสะสม ${money(stats.cost)} บาท${stats.net ? `<br>มูลค่าสุทธิ ${money(stats.net)} บาท` : ''}` : `ซ่อมในปีงบนี้ ${stats.times} ครั้ง · ค่าใช้จ่ายสะสม ${money(stats.cost)} บาท`}`
-      : `${box()}${last ? 'อนุมัติ' : 'เห็นควรอนุมัติ'}<br>${box()}${last ? 'ไม่อนุมัติ' : 'ไม่ควรอนุมัติ'} เพราะ ${dots(18)}`;
+      : `${box()}${last ? 'อนุมัติ' : 'เห็นควรอนุมัติ'}<br>${box()}${last ? 'ไม่อนุมัติ' : 'ไม่ควรอนุมัติ'} เพราะ ${dots(22)}`;
     return `<div class="cell"><b>${last ? 'ความเห็นชอบของ' : 'ความเห็น'}${esc(s.role)}</b><div>${body}</div>${sign(s.name, title(s))}</div>`;
   };
-  const rows = r.items.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td${asset ? ' class="nw"' : ''}>${esc(asset ? x.code : x.point)}</td><td>${esc(x.symptom)}</td></tr>`).join('');
+  const rows = r.items.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(asset ? x.code : x.point)}</td><td>${esc(x.symptom)}</td></tr>`).join('');
   const qr = qrcode(0, 'M');
   qr.addData(new URL('staff.html#repair=' + encodeURIComponent(r.no), location.href).href);
   qr.make();
@@ -102,10 +102,11 @@ function memoHtml(r, stats) {
       <div class="ln first">${line('ข้าพเจ้า', r.name)}${line('ตำแหน่ง', r.position)}</div>
       <div class="ln">${line('สังกัด', r.department)}${line('ติดต่อ', r.phone)}</div>
       <div class="ln">${line('มีความประสงค์แจ้งซ่อม ณ', where)}<span class="lb">ดังนี้</span></div>
-      <table><thead><tr><th>ที่</th><th>รายการ</th><th>${asset ? 'เลขครุภัณฑ์' : 'จุดที่ชำรุด'}</th><th>อาการ/ความเสียหาย</th></tr></thead><tbody>${rows}</tbody></table>
+      <table><thead><tr><th>ที่</th><th>รายการ</th><th>${asset ? 'เลขครุภัณฑ์' : 'จุดที่ชำรุด'}</th><th>อาการ / ความเสียหาย</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="indent">จึงเรียนมาเพื่อโปรดพิจารณา</div>
-      <div class="own"><div class="foot"><div>รหัสบันทึกข้อความ<br><b>${esc(r.no)}</b><br>เจ้าหน้าที่สแกนเพื่อเปิดงาน</div><div class="qr" role="img" aria-label="QR เปิดงาน ${esc(r.no)}">${qr.createSvgTag({ cellSize: 2, margin: 0, scalable: true })}</div></div>${sign(r.name, 'ผู้แจ้งซ่อม')}</div>
+      <div class="own">${sign(r.name, 'ผู้แจ้งซ่อม')}</div>
       <div class="opinions">${steps.map(cell).join('')}</div>
+      <div class="foot"><div>รหัสบันทึกข้อความ<br><b>${esc(r.no)}</b><br>เจ้าหน้าที่สแกนเพื่อเปิดงาน</div><div class="qr" role="img" aria-label="QR เปิดงาน ${esc(r.no)}">${qr.createSvgTag({ cellSize: 2, margin: 0, scalable: true })}</div></div>
     </div>
     ${r.files.length ? '<div class="sheet"><p><b>สิ่งที่ส่งมาด้วย</b> ภาพถ่ายความเสียหาย ' + esc(r.no) + '</p><div id="attach"></div></div>' : ''}`;
 }
