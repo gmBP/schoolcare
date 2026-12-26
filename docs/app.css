@@ -16,6 +16,7 @@ header .in{display:flex;align-items:center;gap:14px;min-height:72px}
 nav{display:flex;gap:4px;margin:0 auto;flex:none}
 nav button{display:flex;align-items:center;gap:8px;background:none;border:0;border-radius:99px;color:#4b5563;font-weight:500;padding:8px 14px;white-space:nowrap}
 nav button:hover{background:#f3f4f6}
+nav button[hidden]{display:none}
 nav button.on,nav button.on:hover{background:#fff1e6;color:var(--od);font-weight:600}
 nav svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .me{display:flex;align-items:center;gap:10px;font-size:14px;margin-left:auto;flex:none}

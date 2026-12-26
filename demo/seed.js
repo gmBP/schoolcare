@@ -5,6 +5,7 @@ const USERS = [
   ['asset@bp-school.ac.th', 'หัวหน้างานพัสดุ', 'รับ แก้ ย้ายครุภัณฑ์'],
   ['keeper@bp-school.ac.th', 'ผู้รับผิดชอบอาคาร', 'ดูงานในอาคารที่รับผิดชอบ'],
   ['tech@bp-school.ac.th', 'ช่าง', 'บันทึกงานซ่อมอาคาร'],
+  ['director@bp-school.ac.th', 'ผู้บริหาร', 'ดูภาพรวมและงานที่รอลงนาม'],
 ];
 
 const run = (action, ...args) => {
@@ -16,7 +17,7 @@ const run = (action, ...args) => {
 function seed() {
   setup();
   const token = newSession_(OWNER, false).token;
-  [['building@bp-school.ac.th', 'ครูอาคาร สมมติ', 'เจ้าหน้าที่', 'อาคารสถานที่'], ['asset@bp-school.ac.th', 'ครูพัสดุ สมมติ', 'หัวหน้างาน', 'พัสดุ'], ['keeper@bp-school.ac.th', 'ครูประจำอาคาร สมมติ', 'ผู้รับผิดชอบ', 'อาคารสถานที่'], ['tech@bp-school.ac.th', 'ช่าง สมมติ', 'ช่าง', 'อาคารสถานที่']]
+  [['building@bp-school.ac.th', 'ครูอาคาร สมมติ', 'เจ้าหน้าที่', 'อาคารสถานที่'], ['asset@bp-school.ac.th', 'ครูพัสดุ สมมติ', 'หัวหน้างาน', 'พัสดุ'], ['keeper@bp-school.ac.th', 'ครูประจำอาคาร สมมติ', 'ผู้รับผิดชอบ', 'อาคารสถานที่'], ['director@bp-school.ac.th', 'ผู้บริหาร สมมติ', 'ผู้บริหาร', 'ทุกสาย'], ['tech@bp-school.ac.th', 'ช่าง สมมติ', 'ช่าง', 'อาคารสถานที่']]
     .forEach(([email, name, role, area]) => run('saveStaff', token, { email, name, role, area }));
   appendAll_('types', [['01-001', 'ครุภัณฑ์สำนักงาน', 'โต๊ะครู', 'ตัว', '3', '12'], ['01-014', 'ครุภัณฑ์สำนักงาน', 'เครื่องปรับอากาศ', 'เครื่อง', '8', '10'], ['02-007', 'ครุภัณฑ์การศึกษา', 'โทรทัศน์', 'เครื่อง', '5', '8']]
     .map(([code, group, name, unit, minLife, maxLife]) => ({ code, group, name, unit, minLife, maxLife })));

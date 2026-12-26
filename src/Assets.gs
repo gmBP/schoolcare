@@ -26,12 +26,20 @@ function netValue_(a) {
   return (price - (price - 1) * months / (life * 12)).toFixed(2);
 }
 
+/** ผู้รับผิดชอบเห็นเฉพาะอาคารหรือห้องที่ได้รับมอบหมายในปีงบนี้ ตำแหน่งอื่นเห็นทั้งหมด */
+function scope_(me) {
+  if (me.role !== ROLE.KEEPER) return () => true;
+  const fy = String(fiscalYear_());
+  const mine = read_('duties').filter((d) => d.email === me.email && d.fy === fy);
+  return (buildingId, room) => mine.some((d) => d.buildingId === buildingId && (!d.room || d.room === room));
+}
+
 /** input = { q, buildingId, room, typeCode, status, page } */
 function findAssets_(token, input) {
-  requireStaff_(token);
+  const can = scope_(requireStaff_(token));
   const f = input || {};
   const q = String(f.q || '').trim().toLowerCase();
-  const list = read_('assets').filter((a) => (!f.buildingId || a.buildingId === f.buildingId) && (!f.room || a.room === f.room)
+  const list = read_('assets').filter((a) => can(a.buildingId, a.room) && (!f.buildingId || a.buildingId === f.buildingId) && (!f.room || a.room === f.room)
     && (!f.typeCode || a.typeCode === f.typeCode) && (!f.status || a.status === f.status)
     && (!q || (a.code + ' ' + a.oldCode + ' ' + a.name).toLowerCase().indexOf(q) >= 0));
   const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
@@ -40,8 +48,9 @@ function findAssets_(token, input) {
 }
 
 function getAsset_(token, id) {
-  requireStaff_(token);
+  const can = scope_(requireStaff_(token));
   const a = findAsset_(id);
+  if (!can(a.buildingId, a.room)) throw userError_('ครุภัณฑ์นี้อยู่นอกห้องที่ท่านรับผิดชอบ');
   return {
     asset: Object.assign(clean_(a), { net: netValue_(a) }),
     history: read_('history').filter((h) => h.ref === a.id).map(clean_).reverse(),

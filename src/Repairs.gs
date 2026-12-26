@@ -156,9 +156,8 @@ function repairView_(r) {
 function visibleRepairs_(me) {
   const all = read_('repairs');
   if (me.role !== ROLE.KEEPER) return all;
-  const fy = String(fiscalYear_());
-  const mine = read_('duties').filter((d) => d.email === me.email && d.fy === fy);
-  return all.filter((r) => r.email === me.email || mine.some((d) => d.buildingId === r.buildingId && (!d.room || d.room === r.room)));
+  const can = scope_(me);
+  return all.filter((r) => r.email === me.email || can(r.buildingId, r.room));
 }
 
 function findRepair_(me, no) {

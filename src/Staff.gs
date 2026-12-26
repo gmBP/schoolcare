@@ -8,8 +8,11 @@ function staffLoad_(token) {
   const me = requireStaff_(token);
   const mine = password_(me.email);
   const manager = me.owner || me.role === ROLE.HEAD;
+  const can = scope_(me);
+  const keeper = me.role === ROLE.KEEPER;
+  const duties = read_('duties').filter((d) => !keeper || d.email === me.email);
   const counts = {};
-  read_('assets').forEach((a) => {
+  read_('assets').filter((a) => can(a.buildingId, a.room)).forEach((a) => {
     const c = counts[a.buildingId] || (counts[a.buildingId] = { total: 0, bad: 0 });
     c.total += 1;
     if (a.status !== GOOD) c.bad += 1;
@@ -17,12 +20,12 @@ function staffLoad_(token) {
   return {
     me: Object.assign({ password: mine ? (mine.given ? 'given' : 'own') : 'none', editBuildings: canEdit_(me, AREA.BUILDING), editAssets: canEdit_(me, AREA.ASSET), manageDuties: canManage_(me, AREA.BUILDING), manageStaff: manager, manageSigners: { asset: canManage_(me, AREA.ASSET), building: canManage_(me, AREA.BUILDING) } }, me),
     fy: fiscalYear_(),
-    buildings: read_('buildings').map(clean_),
-    rooms: read_('rooms').map(clean_),
+    buildings: read_('buildings').filter((b) => !keeper || duties.some((d) => d.buildingId === b.id && d.fy === String(fiscalYear_()))).map(clean_),
+    rooms: read_('rooms').filter((r) => can(r.buildingId, r.number)).map(clean_),
     types: read_('types').map(clean_),
     counts: counts,
     staff: manager ? read_('staff').map((x) => Object.assign(clean_(x), me.owner ? { hasPassword: !!password_(x.email.toLowerCase()) } : {})) : null,
-    duties: read_('duties').map(clean_),
+    duties: duties.map(clean_),
     people: read_('staff').map((x) => ({ email: x.email.toLowerCase(), name: x.name })),
     repairs: visibleRepairs_(me).reverse().slice(0, 300).map((r) => ({ no: r.no, kind: r.kind, status: r.status, createdAt: r.createdAt, urgency: r.urgency, buildingId: r.buildingId, room: r.room, detail: r.detail, name: r.name,
       waiting: (json_(r.steps, []).find((s) => !s.result) || { role: '' }).role })),

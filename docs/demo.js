@@ -1,7 +1,7 @@
 // ไฟล์นี้สร้างด้วย npm run demo ห้ามแก้ตรง ๆ ใช้เฉพาะเมื่อยังไม่ได้ใส่ API_URL
 function createDemo() {
 // จำลองบริการของ Apps Script ในเบราว์เซอร์ สำหรับโหมดทดลองเท่านั้น ข้อมูลอยู่ในเครื่องของผู้ลอง
-const STORE_KEY = 'schoolcare-demo-3';
+const STORE_KEY = 'schoolcare-demo-4';
 const OWNER = 'demo@bp-school.ac.th';
 const memory = typeof localStorage === 'undefined' ? null : localStorage;
 let data = { sheets: {}, props: {} };
@@ -404,8 +404,11 @@ function staffLoad_(token) {
   const me = requireStaff_(token);
   const mine = password_(me.email);
   const manager = me.owner || me.role === ROLE.HEAD;
+  const can = scope_(me);
+  const keeper = me.role === ROLE.KEEPER;
+  const duties = read_('duties').filter((d) => !keeper || d.email === me.email);
   const counts = {};
-  read_('assets').forEach((a) => {
+  read_('assets').filter((a) => can(a.buildingId, a.room)).forEach((a) => {
     const c = counts[a.buildingId] || (counts[a.buildingId] = { total: 0, bad: 0 });
     c.total += 1;
     if (a.status !== GOOD) c.bad += 1;
@@ -413,12 +416,12 @@ function staffLoad_(token) {
   return {
     me: Object.assign({ password: mine ? (mine.given ? 'given' : 'own') : 'none', editBuildings: canEdit_(me, AREA.BUILDING), editAssets: canEdit_(me, AREA.ASSET), manageDuties: canManage_(me, AREA.BUILDING), manageStaff: manager, manageSigners: { asset: canManage_(me, AREA.ASSET), building: canManage_(me, AREA.BUILDING) } }, me),
     fy: fiscalYear_(),
-    buildings: read_('buildings').map(clean_),
-    rooms: read_('rooms').map(clean_),
+    buildings: read_('buildings').filter((b) => !keeper || duties.some((d) => d.buildingId === b.id && d.fy === String(fiscalYear_()))).map(clean_),
+    rooms: read_('rooms').filter((r) => can(r.buildingId, r.number)).map(clean_),
     types: read_('types').map(clean_),
     counts: counts,
     staff: manager ? read_('staff').map((x) => Object.assign(clean_(x), me.owner ? { hasPassword: !!password_(x.email.toLowerCase()) } : {})) : null,
-    duties: read_('duties').map(clean_),
+    duties: duties.map(clean_),
     people: read_('staff').map((x) => ({ email: x.email.toLowerCase(), name: x.name })),
     repairs: visibleRepairs_(me).reverse().slice(0, 300).map((r) => ({ no: r.no, kind: r.kind, status: r.status, createdAt: r.createdAt, urgency: r.urgency, buildingId: r.buildingId, room: r.room, detail: r.detail, name: r.name,
       waiting: (json_(r.steps, []).find((s) => !s.result) || { role: '' }).role })),
@@ -587,12 +590,20 @@ function netValue_(a) {
   return (price - (price - 1) * months / (life * 12)).toFixed(2);
 }
 
+/** ผู้รับผิดชอบเห็นเฉพาะอาคารหรือห้องที่ได้รับมอบหมายในปีงบนี้ ตำแหน่งอื่นเห็นทั้งหมด */
+function scope_(me) {
+  if (me.role !== ROLE.KEEPER) return () => true;
+  const fy = String(fiscalYear_());
+  const mine = read_('duties').filter((d) => d.email === me.email && d.fy === fy);
+  return (buildingId, room) => mine.some((d) => d.buildingId === buildingId && (!d.room || d.room === room));
+}
+
 /** input = { q, buildingId, room, typeCode, status, page } */
 function findAssets_(token, input) {
-  requireStaff_(token);
+  const can = scope_(requireStaff_(token));
   const f = input || {};
   const q = String(f.q || '').trim().toLowerCase();
-  const list = read_('assets').filter((a) => (!f.buildingId || a.buildingId === f.buildingId) && (!f.room || a.room === f.room)
+  const list = read_('assets').filter((a) => can(a.buildingId, a.room) && (!f.buildingId || a.buildingId === f.buildingId) && (!f.room || a.room === f.room)
     && (!f.typeCode || a.typeCode === f.typeCode) && (!f.status || a.status === f.status)
     && (!q || (a.code + ' ' + a.oldCode + ' ' + a.name).toLowerCase().indexOf(q) >= 0));
   const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
@@ -601,8 +612,9 @@ function findAssets_(token, input) {
 }
 
 function getAsset_(token, id) {
-  requireStaff_(token);
+  const can = scope_(requireStaff_(token));
   const a = findAsset_(id);
+  if (!can(a.buildingId, a.room)) throw userError_('ครุภัณฑ์นี้อยู่นอกห้องที่ท่านรับผิดชอบ');
   return {
     asset: Object.assign(clean_(a), { net: netValue_(a) }),
     history: read_('history').filter((h) => h.ref === a.id).map(clean_).reverse(),
@@ -832,9 +844,8 @@ function repairView_(r) {
 function visibleRepairs_(me) {
   const all = read_('repairs');
   if (me.role !== ROLE.KEEPER) return all;
-  const fy = String(fiscalYear_());
-  const mine = read_('duties').filter((d) => d.email === me.email && d.fy === fy);
-  return all.filter((r) => r.email === me.email || mine.some((d) => d.buildingId === r.buildingId && (!d.room || d.room === r.room)));
+  const can = scope_(me);
+  return all.filter((r) => r.email === me.email || can(r.buildingId, r.room));
 }
 
 function findRepair_(me, no) {
@@ -974,6 +985,7 @@ const USERS = [
   ['asset@bp-school.ac.th', 'หัวหน้างานพัสดุ', 'รับ แก้ ย้ายครุภัณฑ์'],
   ['keeper@bp-school.ac.th', 'ผู้รับผิดชอบอาคาร', 'ดูงานในอาคารที่รับผิดชอบ'],
   ['tech@bp-school.ac.th', 'ช่าง', 'บันทึกงานซ่อมอาคาร'],
+  ['director@bp-school.ac.th', 'ผู้บริหาร', 'ดูภาพรวมและงานที่รอลงนาม'],
 ];
 
 const run = (action, ...args) => {
@@ -985,7 +997,7 @@ const run = (action, ...args) => {
 function seed() {
   setup();
   const token = newSession_(OWNER, false).token;
-  [['building@bp-school.ac.th', 'ครูอาคาร สมมติ', 'เจ้าหน้าที่', 'อาคารสถานที่'], ['asset@bp-school.ac.th', 'ครูพัสดุ สมมติ', 'หัวหน้างาน', 'พัสดุ'], ['keeper@bp-school.ac.th', 'ครูประจำอาคาร สมมติ', 'ผู้รับผิดชอบ', 'อาคารสถานที่'], ['tech@bp-school.ac.th', 'ช่าง สมมติ', 'ช่าง', 'อาคารสถานที่']]
+  [['building@bp-school.ac.th', 'ครูอาคาร สมมติ', 'เจ้าหน้าที่', 'อาคารสถานที่'], ['asset@bp-school.ac.th', 'ครูพัสดุ สมมติ', 'หัวหน้างาน', 'พัสดุ'], ['keeper@bp-school.ac.th', 'ครูประจำอาคาร สมมติ', 'ผู้รับผิดชอบ', 'อาคารสถานที่'], ['director@bp-school.ac.th', 'ผู้บริหาร สมมติ', 'ผู้บริหาร', 'ทุกสาย'], ['tech@bp-school.ac.th', 'ช่าง สมมติ', 'ช่าง', 'อาคารสถานที่']]
     .forEach(([email, name, role, area]) => run('saveStaff', token, { email, name, role, area }));
   appendAll_('types', [['01-001', 'ครุภัณฑ์สำนักงาน', 'โต๊ะครู', 'ตัว', '3', '12'], ['01-014', 'ครุภัณฑ์สำนักงาน', 'เครื่องปรับอากาศ', 'เครื่อง', '8', '10'], ['02-007', 'ครุภัณฑ์การศึกษา', 'โทรทัศน์', 'เครื่อง', '5', '8']]
     .map(([code, group, name, unit, minLife, maxLife]) => ({ code, group, name, unit, minLife, maxLife })));

@@ -53,6 +53,9 @@ async function start() {
   $('#ask').hidden = $('#verify').hidden = $('#back').hidden = $('#demoLogin').hidden = true;
   $('nav').hidden = $('#signout').hidden = false;
   $('#who').textContent = db.me.name;
+  repairFilter = 'pending';
+  allAreas = false;
+  setMenu();
   go({ name: 'home' });
   const scanned = location.hash.match(/^#repair=(.+)$/); // มาจาก QR ท้ายบันทึกข้อความ
   if (scanned) {
@@ -127,14 +130,28 @@ const SYSTEMS = ['ไฟฟ้า', 'ประปาและสุขาภิ�
 
 const TITLES = { home: 'ภาพรวม', repairs: 'งานซ่อมแซม', repair: 'งานซ่อมแซม', memo: 'บันทึกข้อความ', buildings: 'ทะเบียนอาคาร', building: 'ทะเบียนอาคาร', assets: 'ทะเบียนครุภัณฑ์', asset: 'ทะเบียนครุภัณฑ์', receive: 'รับครุภัณฑ์', settings: 'ตั้งค่า' };
 
+// เมนูของแต่ละตำแหน่ง สิทธิ์จริงตรวจที่ระบบหลังบ้านเสมอ
+const isTech = () => db.me.role === 'ช่าง';
+const canSetUp = () => db.me.owner || ['หัวหน้างาน', 'เจ้าหน้าที่'].includes(db.me.role);
+
+function setMenu() {
+  document.querySelectorAll('nav button').forEach((b) => {
+    const k = b.dataset.go;
+    b.hidden = k === 'repairs' && isTech();
+    if (k === 'home') b.lastChild.textContent = isTech() ? 'งานช่าง' : 'ภาพรวม';
+    if (k === 'settings') b.lastChild.textContent = canSetUp() ? 'ตั้งค่า' : 'บัญชี';
+  });
+  $('.hero [data-go=repairs]').hidden = isTech();
+}
+
 function go(next) {
-  page = next;
+  page = isTech() && next.name === 'repairs' ? { name: 'home' } : next;
   message('');
   // แบนเนอร์ผสานเมนูเฉพาะหน้าภาพรวม หน้าอื่นใช้แถบเมนูทึบ
   $('.hero').hidden = page.name !== 'home';
   $('#heroTitle').textContent = 'ดูแลอาคารและครุภัณฑ์ ปีงบ ' + db.fy;
   $('#heroText').textContent = db.me.role + ' · ' + db.me.area;
-  const tab = { repair: 'repairs', memo: 'repairs', building: 'buildings', asset: 'assets', receive: 'assets' }[page.name] || page.name;
+  const tab = { repair: isTech() ? 'home' : 'repairs', memo: isTech() ? 'home' : 'repairs', building: 'buildings', asset: 'assets', receive: 'assets' }[page.name] || page.name;
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.go === tab));
   document.title = TITLES[page.name] + ' · School Care';
   VIEWS[page.name]();
@@ -148,10 +165,30 @@ const VIEWS = {
     const total = Object.values(db.counts).reduce((s, c) => ({ total: s.total + c.total, bad: s.bad + c.bad }), { total: 0, bad: 0 });
     const mine = db.duties.filter((d) => d.email === db.me.email && d.fy === String(db.fy));
     const pending = db.repairs.filter((r) => PENDING.includes(r.status));
-    $('#kpis').innerHTML = [[pending.length, 'งานซ่อมค้าง'], [pending.filter((r) => r.urgency === 'เร่งด่วน').length, 'เร่งด่วน', 'warn'], [total.total, 'ครุภัณฑ์'], [total.bad, 'สภาพไม่ปกติ', 'warn']]
-      .map(([n, label, kind]) => `<div class="kpi ${kind || ''}"><b>${n.toLocaleString('th-TH')}</b><span>${label}</span></div>`).join('');
-    $('#view').innerHTML = cols('c2', `
-      <div class="card"><div class="row"><h2>งานซ่อมที่รอดำเนินการ</h2><button data-go="repairs">ดูทั้งหมด</button></div>${repairRows(pending.slice(0, 5))}</div>`, `
+    const urgent = (list) => list.filter((r) => r.urgency === 'เร่งด่วน').length;
+    const kpis = (list) => { $('#kpis').innerHTML = list.map(([n, label, kind]) => `<div class="kpi ${kind || ''}"><b>${n.toLocaleString('th-TH')}</b><span>${label}</span></div>`).join(''); };
+    const listCard = (title, list, all) => `<div class="card"><div class="row"><h2>${esc(title)}</h2>${all ? '<button data-go="repairs">ดูทั้งหมด</button>' : ''}</div>${repairRows(list)}</div>`;
+    const waiting = pending.filter((r) => OPEN.includes(r.status));
+
+    if (isTech()) {
+      const jobs = pending.filter((r) => !OPEN.includes(r.status) && inMyArea(r));
+      kpis([[jobs.filter((r) => r.status === 'อนุมัติแล้ว').length, 'รอเริ่มงาน'], [jobs.filter((r) => r.status === 'กำลังซ่อม').length, 'กำลังซ่อม'], [urgent(jobs), 'เร่งด่วน', 'warn']]);
+      $('#view').innerHTML = cols('c2', listCard('งานที่ต้องทำ', jobs), listCard('รออนุมัติ ยังเริ่มไม่ได้', waiting.filter(inMyArea)));
+      return;
+    }
+    if (db.me.role === 'ผู้บริหาร') {
+      kpis([[pending.length, 'งานซ่อมค้าง'], [waiting.length, 'รอลงนาม'], [urgent(pending), 'เร่งด่วน', 'warn'], [total.bad, 'สภาพไม่ปกติ', 'warn']]);
+      const byArea = Object.values(KIND).map((k) => {
+        const list = pending.filter((r) => KIND[r.kind] === k);
+        return `<tr><td>${esc(k.area)}</td><td>${list.length}</td><td>${list.filter((r) => OPEN.includes(r.status)).length}</td><td>${urgent(list)}</td></tr>`;
+      });
+      $('#view').innerHTML = cols('c2', listCard('งานที่รอลงนามและอนุมัติ', waiting, true), `<div class="card"><h2>สรุปตามสายงาน</h2>${table(['สาย', 'ค้าง', 'รอลงนาม', 'เร่งด่วน'], byArea)}</div>`);
+      return;
+    }
+    const jobs = queue(pending);
+    kpis([[jobs.length, 'งานซ่อมค้าง'], [urgent(jobs), 'เร่งด่วน', 'warn'], [total.total, db.me.role === 'ผู้รับผิดชอบ' ? 'ครุภัณฑ์ที่ดูแล' : 'ครุภัณฑ์'], [total.bad, 'สภาพไม่ปกติ', 'warn']]);
+    const title = db.me.role === 'ผู้รับผิดชอบ' ? 'งานซ่อมในที่ที่ฉันดูแล' : 'งานซ่อมที่รอดำเนินการ' + (oneArea() && !allAreas ? ' สาย' + db.me.area : '');
+    $('#view').innerHTML = cols('c2', listCard(title, jobs.slice(0, 5), true), `
       <div class="card"><h2>ความรับผิดชอบของฉัน ปีงบ ${db.fy}</h2>
       ${table(['อาคาร', 'ห้อง', 'รับผิดชอบตาม'], mine.map((d) => `<tr><td><button class="link" data-building="${esc(d.buildingId)}">${esc(buildingName(d.buildingId))}</button></td><td>${esc(d.room || 'ทั้งอาคาร')}</td><td>${esc(d.basis + ' ' + d.unit)}</td></tr>`))}</div>`);
   },
@@ -238,6 +275,8 @@ const VIEWS = {
   },
 
   settings() {
+    const account = canSetUp() ? '' : `<div class="card"><h2>บัญชีของฉัน</h2><table><tbody>${[['ชื่อ', db.me.name], ['ตำแหน่งในระบบ', db.me.role], ['สายงาน', db.me.area], ['อีเมล', db.me.email]]
+      .map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div>`;
     const password = `
       <div class="card"${demo ? ' hidden' : ''}><h2>รหัสผ่านของฉัน</h2><form data-password><div class="fields">
         ${input('current', 'รหัสผ่านเดิม', '', 'type="password" required autocomplete="current-password"')}
@@ -247,7 +286,7 @@ const VIEWS = {
       ${db.staff ? `<div class="card"><h2>ผู้ใช้และสิทธิ์</h2>
         ${table(['ชื่อ', 'อีเมล', 'ระดับ', 'สายงาน', ''], db.staff.map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.email)}</td><td>${esc(s.role)}</td><td>${esc(s.area)}</td><td><button class="link" data-staff="${esc(s.email)}">แก้ไข</button> <button class="link danger" data-remove="${esc(s.email)}">ลบ</button></td></tr>`))}
         <div id="form"></div><p><button data-staff="">เพิ่มผู้ใช้</button></p></div>` : ''}
-      ${cols(password.trim() ? 'c3' : 'half', ...[password, ...signerCards()].filter((x) => x.trim()))}`;
+      ${cols(canSetUp() ? (demo ? 'half' : 'c3') : 'half', ...[account, demo ? '' : password, ...signerCards()].filter(Boolean))}`;
   },
 };
 

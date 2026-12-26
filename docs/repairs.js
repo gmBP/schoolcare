@@ -1,8 +1,14 @@
 // หน้าเจ้าหน้าที่: งานแจ้งซ่อม บันทึก อค.04-1 / อค.05-1 และลำดับลงนาม ใช้ร่วมกับ staff.js
-const KIND = { asset: { code: 'อค.04-1', label: 'ครุภัณฑ์', group: 'กลุ่มบริหารงบประมาณ', unit: 'งานพัสดุ' }, building: { code: 'อค.05-1', label: 'อาคารสถานที่', group: 'กลุ่มบริหารทั่วไป', unit: 'งานอาคารสถานที่' } };
+const KIND = { asset: { code: 'อค.04-1', area: 'พัสดุ', label: 'ครุภัณฑ์', group: 'กลุ่มบริหารงบประมาณ', unit: 'งานพัสดุ' }, building: { code: 'อค.05-1', area: 'อาคารสถานที่', label: 'อาคารสถานที่', group: 'กลุ่มบริหารทั่วไป', unit: 'งานอาคารสถานที่' } };
 const OPEN = ['รอเสนอ', 'รอลงนาม'];
 const PENDING = [...OPEN, 'อนุมัติแล้ว', 'กำลังซ่อม'];
 let repairFilter = 'pending';
+let allAreas = false;
+
+/** หัวหน้างานและเจ้าหน้าที่เห็นคิวสายตัวเองก่อน */
+const oneArea = () => ['หัวหน้างาน', 'เจ้าหน้าที่'].includes(db.me.role) && db.me.area !== 'ทุกสาย';
+const inMyArea = (r) => db.me.area === 'ทุกสาย' || KIND[r.kind].area === db.me.area;
+const queue = (list) => (oneArea() && !allAreas ? list.filter(inMyArea) : list);
 
 const place = (r) => buildingName(r.buildingId) + (r.room ? ' ห้อง ' + r.room : '');
 const repairRows = (list) => '<div class="stack">' + table(['เลขที่', 'สถานที่', 'อาการ', 'สถานะ'], list.map((r) => `<tr>
@@ -12,9 +18,10 @@ const repairRows = (list) => '<div class="stack">' + table(['เลขที่'
   <td>${repairTag(r.status)}${OPEN.includes(r.status) && r.waiting ? `<br><span class="mute">รอ ${esc(r.waiting)}</span>` : ''}</td></tr>`)) + '</div>';
 
 VIEWS.repairs = () => {
-  const list = repairFilter === 'pending' ? db.repairs.filter((r) => PENDING.includes(r.status)) : db.repairs;
+  const list = queue(repairFilter === 'pending' ? db.repairs.filter((r) => PENDING.includes(r.status)) : db.repairs);
   $('#view').innerHTML = `<div class="card"><div class="row"><h1>งานซ่อมแซม</h1><div>
-      ${[['pending', 'ยังไม่เสร็จ'], ['all', 'ทั้งหมด']].map(([k, t]) => `<button data-filter="${k}" class="${repairFilter === k ? 'primary' : ''}">${t}</button>`).join(' ')}</div></div></div>
+      ${[['pending', 'ยังไม่เสร็จ'], ['all', 'ทั้งหมด']].map(([k, t]) => `<button data-filter="${k}" class="${repairFilter === k ? 'primary' : ''}">${t}</button>`).join(' ')}</div></div>
+      ${oneArea() ? `<p>${[['', 'สาย' + db.me.area], ['1', 'ทุกสาย']].map(([k, t]) => `<button data-areas="${k}" class="${allAreas === !!k ? 'primary' : ''}">${esc(t)}</button>`).join(' ')}</p>` : ''}</div>
     <div class="card">${repairRows(list)}</div>`;
 };
 
@@ -124,6 +131,7 @@ const signerCards = () => Object.keys(KIND).filter((kind) => db.me.manageSigners
 /** ปุ่มของหน้างานซ่อม คืน true ถ้าจัดการแล้ว */
 function repairClick(b, d) {
   if (d.filter) { repairFilter = d.filter; go(page); return true; }
+  if ('areas' in d) { allAreas = !!d.areas; go(page); return true; }
   if (d.repair) { busy(b, async () => go({ name: 'repair', data: await call_('getRepair', d.repair) })); return true; }
   if ('memo' in d) { go({ name: 'memo', data: page.data }); return true; }
   if ('print' in d) {

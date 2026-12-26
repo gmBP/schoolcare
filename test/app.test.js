@@ -137,7 +137,7 @@ test('โหมดทดลองตรงกับโค้ดใน src แล
   const demo = new Function(built + 'return createDemo();')();
   for (const [email] of demo.users) {
     const out = demo.post(JSON.stringify({ action: 'staffLoad', args: [demo.signIn(email).token] }));
-    assert.equal(out.data.buildings.length, 3, out.error);
+    assert.equal(out.data.buildings.length, out.data.me.role === 'ผู้รับผิดชอบ' ? 1 : 3, out.error);
     assert.ok(out.data.repairs.length >= 0);
   }
 });
@@ -204,6 +204,20 @@ test('สิทธิ์งานซ่อมแยกสาย ช่างบ�
   assert.equal(app.run('staffLoad', keeper).repairs.length, 0);
   signAll(app, head, no);
   assert.equal(app.run('workRepair', tech, no, {}).repair.status, 'กำลังซ่อม');
+});
+
+test('ผู้รับผิดชอบเห็นเฉพาะห้องที่ได้รับมอบหมาย', () => {
+  const { app, token, buildingId, receive } = ready();
+  const [mine] = receive(token, { count: '1' });
+  const [other] = receive(token, { room: '122', count: '1' });
+  const fy = String(app.run('staffLoad', token).fy);
+  app.run('saveDuty', token, { buildingId, room: '111', fy, email: KEEPER, basis: 'ได้รับมอบหมาย' });
+  const keeper = app.signIn(KEEPER);
+  const db = app.run('staffLoad', keeper);
+  assert.deepEqual(db.rooms.map((r) => r.number), ['111']);
+  assert.equal(db.counts[buildingId].total, 1);
+  assert.deepEqual(app.run('findAssets', keeper, {}).items.map((a) => a.id), [mine.id]);
+  assert.throws(() => app.run('getAsset', keeper, other.id), /รับผิดชอบ/);
 });
 
 test('ตั้งลำดับลงนามได้ มีผลกับรายการใหม่เท่านั้น', () => {
