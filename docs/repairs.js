@@ -75,15 +75,15 @@ function memoHtml(r, stats) {
   const line = (label, value) => `<span class="lb">${label}</span><span class="fill">${esc(value)}</span>`;
   const box = (on) => `<span class="box">${on ? '✓' : ''}</span>`;
   const title = (s) => (s.title === 'ผู้อำนวยการโรงเรียน' ? 'ผู้อำนวยการโรงเรียนบางพลีราษฎร์บำรุง' : s.title || s.role);
-  const sign = (name, position) => `<div class="sg">ลงชื่อ ${dots(47)}<br>(${name ? esc(name) : dots(46)})<br>${esc(position)}</div>`;
+  const sign = (name, position) => `<div class="sg">ลงชื่อ ${dots(36)}<br>(${name ? esc(name) : dots(38)})<br>${esc(position)}</div>`;
   const steps = r.steps.slice(1);
   const cell = (s, i) => {
     const last = i === steps.length - 1;
     const body = i === 0
-      ? `สาเหตุ ${r.opinion ? esc(r.opinion) : dots(74)}<br>${box(r.method === db.lists.methods[0])}ซ่อมเองได้ &nbsp;${box(r.method === db.lists.methods[1])}ซื้อวัสดุ/อะไหล่ &nbsp;${box(r.method === db.lists.methods[2])}จ้างช่างภายนอก<br>
-        ประมาณการ ${r.estimate ? money(r.estimate) : dots(32)} บาท<br>
+      ? `สาเหตุ ${r.opinion ? esc(r.opinion) : dots(38)}<br><span class="nw">${box(r.method === db.lists.methods[0])}ซ่อมเองได้</span> &nbsp;<span class="nw">${box(r.method === db.lists.methods[1])}ซื้อวัสดุ/อะไหล่</span> &nbsp;<span class="nw">${box(r.method === db.lists.methods[2])}จ้างช่างภายนอก</span><br>
+        ประมาณการ ${r.estimate ? money(r.estimate) : dots(22)} บาท<br>
         ${asset ? `ซ่อมครั้งที่ ${stats.times} · ค่าซ่อมสะสม ${money(stats.cost)} บาท${stats.net ? `<br>มูลค่าสุทธิ ${money(stats.net)} บาท` : ''}` : `ซ่อมในปีงบนี้ ${stats.times} ครั้ง · ค่าใช้จ่ายสะสม ${money(stats.cost)} บาท`}`
-      : `${box()}${last ? 'อนุมัติ' : 'เห็นควรอนุมัติ'}<br>${box()}${last ? 'ไม่อนุมัติ' : 'ไม่ควรอนุมัติ'} เพราะ ${dots(22)}`;
+      : `${box()}${last ? 'อนุมัติ' : 'เห็นควรอนุมัติ'}<br>${box()}${last ? 'ไม่อนุมัติ' : 'ไม่ควรอนุมัติ'} เพราะ ${dots(18)}`;
     return `<div class="cell"><b>${last ? 'ความเห็นชอบของ' : 'ความเห็น'}${esc(s.role)}</b><div>${body}</div>${sign(s.name, title(s))}</div>`;
   };
   const rows = r.items.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(asset ? x.code : x.point)}</td><td>${esc(x.symptom)}</td></tr>`).join('');

@@ -1,0 +1,4 @@
+TH Sarabun New
+Copyright (c) 2010-2011 Software Industry Promotion Agency (Public Organization) (SIPA). Created by Suppakit Chalermlarp.
+License: GNU General Public License version 2 or later, with font embedding exception.
+https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
