@@ -86,7 +86,7 @@ function memoHtml(r, stats) {
       : `${box()}${last ? 'อนุมัติ' : 'เห็นควรอนุมัติ'}<br>${box()}${last ? 'ไม่อนุมัติ' : 'ไม่ควรอนุมัติ'} เพราะ ${dots(18)}`;
     return `<div class="cell"><b>${last ? 'ความเห็นชอบของ' : 'ความเห็น'}${esc(s.role)}</b><div>${body}</div>${sign(s.name, title(s))}</div>`;
   };
-  const rows = r.items.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(asset ? x.code : x.point)}</td><td>${esc(x.symptom)}</td></tr>`).join('');
+  const rows = r.items.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td${asset ? ' class="nw"' : ''}>${esc(asset ? x.code : x.point)}</td><td>${esc(x.symptom)}</td></tr>`).join('');
   const qr = qrcode(0, 'M');
   qr.addData(new URL('staff.html#repair=' + encodeURIComponent(r.no), location.href).href);
   qr.make();
@@ -102,7 +102,7 @@ function memoHtml(r, stats) {
       <div class="ln first">${line('ข้าพเจ้า', r.name)}${line('ตำแหน่ง', r.position)}</div>
       <div class="ln">${line('สังกัด', r.department)}${line('ติดต่อ', r.phone)}</div>
       <div class="ln">${line('มีความประสงค์แจ้งซ่อม ณ', where)}<span class="lb">ดังนี้</span></div>
-      <table><thead><tr><th>ที่</th><th>รายการ</th><th>${asset ? 'เลขครุภัณฑ์' : 'จุดที่ชำรุด'}</th><th>อาการ / ความเสียหาย</th></tr></thead><tbody>${rows}</tbody></table>
+      <table><thead><tr><th>ที่</th><th>รายการ</th><th>${asset ? 'เลขครุภัณฑ์' : 'จุดที่ชำรุด'}</th><th>อาการ/ความเสียหาย</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="indent">จึงเรียนมาเพื่อโปรดพิจารณา</div>
       <div class="own">${sign(r.name, 'ผู้แจ้งซ่อม')}</div>
       <div class="opinions">${steps.map(cell).join('')}</div>
