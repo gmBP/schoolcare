@@ -3,7 +3,8 @@ const USERS = [
   [OWNER, 'ผู้ดูแลระบบ', 'ทำได้ทุกอย่าง'],
   ['building@bp-school.ac.th', 'เจ้าหน้าที่อาคารสถานที่', 'แก้อาคารและห้อง'],
   ['asset@bp-school.ac.th', 'หัวหน้างานพัสดุ', 'รับ แก้ ย้ายครุภัณฑ์'],
-  ['keeper@bp-school.ac.th', 'ผู้รับผิดชอบอาคาร', 'ดูได้อย่างเดียว'],
+  ['keeper@bp-school.ac.th', 'ผู้รับผิดชอบอาคาร', 'ดูงานในอาคารที่รับผิดชอบ'],
+  ['tech@bp-school.ac.th', 'ช่าง', 'บันทึกงานซ่อมอาคาร'],
 ];
 
 const run = (action, ...args) => {
@@ -15,7 +16,7 @@ const run = (action, ...args) => {
 function seed() {
   setup();
   const token = newSession_(OWNER, false).token;
-  [['building@bp-school.ac.th', 'ครูอาคาร สมมติ', 'เจ้าหน้าที่', 'อาคารสถานที่'], ['asset@bp-school.ac.th', 'ครูพัสดุ สมมติ', 'หัวหน้างาน', 'พัสดุ'], ['keeper@bp-school.ac.th', 'ครูประจำอาคาร สมมติ', 'ผู้รับผิดชอบ', 'อาคารสถานที่']]
+  [['building@bp-school.ac.th', 'ครูอาคาร สมมติ', 'เจ้าหน้าที่', 'อาคารสถานที่'], ['asset@bp-school.ac.th', 'ครูพัสดุ สมมติ', 'หัวหน้างาน', 'พัสดุ'], ['keeper@bp-school.ac.th', 'ครูประจำอาคาร สมมติ', 'ผู้รับผิดชอบ', 'อาคารสถานที่'], ['tech@bp-school.ac.th', 'ช่าง สมมติ', 'ช่าง', 'อาคารสถานที่']]
     .forEach(([email, name, role, area]) => run('saveStaff', token, { email, name, role, area }));
   appendAll_('types', [['01-001', 'ครุภัณฑ์สำนักงาน', 'โต๊ะครู', 'ตัว', '3', '12'], ['01-014', 'ครุภัณฑ์สำนักงาน', 'เครื่องปรับอากาศ', 'เครื่อง', '8', '10'], ['02-007', 'ครุภัณฑ์การศึกษา', 'โทรทัศน์', 'เครื่อง', '5', '8']]
     .map(([code, group, name, unit, minLife, maxLife]) => ({ code, group, name, unit, minLife, maxLife })));
@@ -29,6 +30,15 @@ function seed() {
   add('01-014', '111', '2566', '2', '25000', '10');
   add('02-007', '111', '2568', '1', '12000', '8');
   add('01-001', '112', '2569', '6', '3500', '10');
+  for (const [kind, roles] of Object.entries(DEFAULT_STEPS)) {
+    run('saveSigners', token, kind, roles.map((role, i) => ({ role, title: role, name: ['นางสมมติ ตรวจสอบ', 'นายสมมติ หัวหน้า', 'นางสมมติ รองฯ', 'นายสมมติ ผู้อำนวยการ'][i] })));
+  }
+  const who = { email: 'teacher@bp-school.ac.th', name: 'นางสาวตัวอย่าง ใจดี', position: 'ครู', department: 'ภาษาไทย', phone: '000 000 0000', buildingId, urgency: 'ปกติ' };
+  const aircon = run('getRoomAssets', buildingId, '111')[0];
+  run('submitRepair', { ...who, kind: 'asset', room: '111', assets: [aircon.id], detail: 'เปิดแล้วไม่เย็น มีน้ำหยด', urgency: 'เร่งด่วน' });
+  const roof = run('submitRepair', { ...who, kind: 'building', room: '112', category: 'หลังคา', detail: 'ฝนตกแล้วน้ำรั่วจากฝ้า' }).no;
+  const today = now_().slice(0, 10);
+  [0, 1, 2, 3, 4].forEach((i) => run('signStep', token, roof, i, { result: 'yes', date: today }));
   run('saveDuty', token, { buildingId, fy: String(db.fy), email: 'keeper@bp-school.ac.th', basis: 'ได้รับมอบหมาย' });
 }
 if (!data.sheets[TABLES.staff[0]]) { seed(); save(); }

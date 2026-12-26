@@ -138,5 +138,80 @@ test('โหมดทดลองตรงกับโค้ดใน src แล
   for (const [email] of demo.users) {
     const out = demo.post(JSON.stringify({ action: 'staffLoad', args: [demo.signIn(email).token] }));
     assert.equal(out.data.buildings.length, 3, out.error);
+    assert.ok(out.data.repairs.length >= 0);
   }
+});
+
+const JPEG = 'data:image/jpeg;base64,' + Buffer.from([255, 216, 255, 224, 1, 2]).toString('base64');
+const TEACHER = 'teacher@bp-school.ac.th';
+function reported(extra) {
+  const x = ready();
+  const [asset] = x.receive(x.token, { count: '1' });
+  const input = { email: TEACHER, name: 'ครู ทดสอบ', position: 'ครู', department: 'ภาษาไทย', phone: '0000000000', kind: 'asset', buildingId: x.buildingId, room: '111', assets: [asset.id], detail: 'ไม่เย็น', urgency: 'ปกติ', photos: [JPEG], ...extra };
+  const { no } = x.app.run('submitRepair', input);
+  return { ...x, asset, input, no };
+}
+const signAll = (app, token, no) => [0, 1, 2, 3, 4].forEach((i) => app.run('signStep', token, no, i, { result: 'yes', date: '2026-12-24' }));
+
+test('แจ้งซ่อม: เลขที่แยกชนิด รูปเก็บใน Drive และข้อมูลสาธารณะไม่มีราคาหรือเบอร์โทร', () => {
+  const { app, token, buildingId, no, input } = reported();
+  assert.equal(no, 'อค.04-1/001/2570');
+  assert.equal(app.run('submitRepair', { ...input, kind: 'building', category: 'หลังคา', assets: [], photos: [] }).no, 'อค.05-1/001/2570');
+  assert.equal(app.run('submitRepair', input).no, 'อค.04-1/002/2570');
+  assert.deepEqual(Object.keys(app.run('getRoomAssets', buildingId, '111')[0]).sort(), ['code', 'id', 'name']);
+  const mine = app.run('getMyRepairs', TEACHER);
+  assert.equal(mine.length, 3);
+  assert.ok(!JSON.stringify(mine).includes('0000000000'));
+  const file = app.run('getRepair', token, no).repair.files[0];
+  assert.equal(app.run('getRepairPhoto', token, no, file), JPEG);
+  assert.throws(() => app.run('getRepairPhoto', token, no, 'other'), /ไม่พบรูป/);
+  assert.throws(() => app.run('getRepair', 'bad', no), /อีกครั้ง/);
+});
+
+test('ข้อมูลแจ้งซ่อมไม่ถูกต้องถูกปฏิเสธ และจำกัดจำนวนต่อวัน', () => {
+  const { app, input } = reported();
+  for (const bad of [{ email: 'a@gmail.com' }, { room: '999' }, { assets: [], other: '' }, { detail: ' ' }, { photos: ['data:image/png;base64,AAAA'] }, { photos: [JPEG, JPEG, JPEG, JPEG] }]) {
+    assert.throws(() => app.run('submitRepair', { ...input, ...bad }), /กรุณา|ไม่|ได้/, JSON.stringify(bad));
+  }
+  for (let i = 0; i < 9; i++) app.run('submitRepair', input);
+  assert.throws(() => app.run('submitRepair', input), /ครบจำนวน/);
+});
+
+test('ลงนามตามลำดับ ข้ามขั้นหรือกดซ้ำไม่ได้ ครบแล้วจึงบันทึกงาน', () => {
+  const { app, token, no, asset } = reported();
+  const yes = { result: 'yes', date: '2026-12-24' };
+  assert.throws(() => app.run('workRepair', token, no, {}), /หลังอนุมัติ/);
+  assert.throws(() => app.run('signStep', token, no, 1, yes), /ลำดับ/);
+  assert.equal(app.run('markPrinted', token, no).repair.status, 'รอลงนาม');
+  app.run('signStep', token, no, 0, yes);
+  assert.throws(() => app.run('signStep', token, no, 0, yes), /ลำดับ/);
+  assert.throws(() => app.run('signStep', token, no, 1, { result: 'no', date: '2026-12-24' }), /หมายเหตุ/);
+  assert.equal(app.run('undoStep', token, no).repair.steps[0].result, undefined);
+  signAll(app, token, no);
+  assert.equal(app.run('getAsset', token, asset.id).asset.status, 'ชำรุด');
+  assert.throws(() => app.run('workRepair', token, no, { done: 'yes' }), /บันทึกการซ่อม/);
+  assert.equal(app.run('workRepair', token, no, { done: 'yes', workNote: 'เติมน้ำยา', cost: '900' }).repair.status, 'ซ่อมเสร็จ');
+  assert.equal(app.run('getAsset', token, asset.id).asset.status, 'ปกติ');
+});
+
+test('สิทธิ์งานซ่อมแยกสาย ช่างบันทึกงานได้แต่ลงผลนามไม่ได้', () => {
+  const { app, token, no } = reported();
+  app.run('saveStaff', token, { email: 'tech@bp-school.ac.th', name: 'ช่าง', role: 'ช่าง', area: 'พัสดุ' });
+  const [officer, head, keeper, tech] = [OFFICER, HEAD, KEEPER, 'tech@bp-school.ac.th'].map((e) => app.signIn(e));
+  const yes = { result: 'yes', date: '2026-12-24' };
+  assert.throws(() => app.run('signStep', officer, no, 0, yes), /สิทธิ์/);
+  assert.throws(() => app.run('signStep', tech, no, 0, yes), /สิทธิ์/);
+  assert.equal(app.run('staffLoad', keeper).repairs.length, 0);
+  signAll(app, head, no);
+  assert.equal(app.run('workRepair', tech, no, {}).repair.status, 'กำลังซ่อม');
+});
+
+test('ตั้งลำดับลงนามได้ มีผลกับรายการใหม่เท่านั้น', () => {
+  const { app, token, no, input } = reported();
+  const head = app.signIn(HEAD);
+  assert.throws(() => app.run('saveSigners', head, 'building', [{ role: 'x' }]), /หัวหน้างาน/);
+  app.run('saveSigners', head, 'asset', [{ role: 'หัวหน้างานพัสดุ', name: 'ก' }, { role: 'ผู้อำนวยการโรงเรียน' }]);
+  const next = app.run('submitRepair', input).no;
+  assert.equal(app.run('getRepair', token, no).repair.steps.length, 5);
+  assert.deepEqual(app.run('getRepair', token, next).repair.steps.map((s) => s.role), ['ผู้แจ้ง', 'หัวหน้างานพัสดุ', 'ผู้อำนวยการโรงเรียน']);
 });

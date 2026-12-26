@@ -11,10 +11,11 @@
 </head>
 <body>
 <header><div class="in"><img class="logo" src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง"><div class="brand"><b>School Care</b><span>โรงเรียนบางพลีราษฎร์บำรุง</span></div>
+  <nav hidden aria-label="เมนูหลัก"><button type="button" data-go="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>หน้าแรก</button><button type="button" data-go="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>แจ้งซ่อม</button><button type="button" data-go="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16H7zM10 9h4M10 13h4"/></svg>งานของฉัน</button></nav>
   <div class="me"><span id="who"></span><button type="button" id="change" hidden>เปลี่ยนผู้ใช้</button><a class="button" id="staffLink" href="staff.html">สำหรับเจ้าหน้าที่</a></div></div></header>
 <div class="hero" hidden><img class="banner" src="img/banner.webp" alt=""><div class="in"><div>
   <h1>แจ้งซ่อมและดูแลอาคารของโรงเรียน</h1><p>แจ้งซ่อม ติดตามงาน และดูประวัติอาคารและครุภัณฑ์ในที่เดียว</p>
-  <div class="actions"><button type="button" disabled>แจ้งซ่อม (เปิดใช้ระยะถัดไป)</button></div></div></div></div>
+  <div class="actions"><button type="button" data-go="report">แจ้งซ่อม</button><button type="button" data-go="mine">งานของฉัน</button></div></div></div></div>
 <div id="demoBar" class="demo" hidden><b>โหมดทดลอง</b> ข้อมูลทั้งหมดเป็นข้อมูลสมมติ เก็บในเครื่องนี้เท่านั้น <button type="button" id="demoReset" class="link">ล้างข้อมูลทดลอง</button></div>
 <main>
   <div id="msg" role="alert" hidden></div>
@@ -28,7 +29,28 @@
     <button class="primary">เข้าใช้งาน</button>
     <p class="mute">ถ้าใช้เครื่องร่วมกับผู้อื่น ให้กด "เปลี่ยนผู้ใช้" เมื่อใช้เสร็จ</p>
   </form>
-  <div id="hello" class="card" hidden><h2>งานแจ้งซ่อมของฉัน</h2><p class="mute">การแจ้งซ่อมจะเปิดใช้ในระยะถัดไป</p></div>
+  <form id="report" class="card form" hidden>
+    <h2>แจ้งซ่อม</h2>
+    <label>เรื่องที่แจ้ง<select name="kind"><option value="asset">ครุภัณฑ์ (รวมเครื่องปรับอากาศ)</option><option value="building">อาคารสถานที่</option></select></label>
+    <div class="fields">
+      <label>อาคาร<select name="buildingId" required></select></label>
+      <label>ห้อง<select name="room"></select></label>
+    </div>
+    <div data-for="asset"><p class="label">ครุภัณฑ์ที่เสีย</p><div id="assets" class="checks"></div>
+      <label>ไม่มีในรายการ พิมพ์ชื่อครุภัณฑ์<input name="other" maxlength="100"></label></div>
+    <label data-for="building">หมวดงาน<select name="category"></select></label>
+    <label>อาการที่พบ<textarea name="detail" rows="3" required maxlength="1000"></textarea></label>
+    <label>ความเร่งด่วน<select name="urgency"><option>ปกติ</option><option>เร่งด่วน</option></select></label>
+    <label>รูปถ่าย (ไม่เกิน 3 รูป)<input type="file" id="photos" accept="image/*" multiple></label>
+    <h3>ข้อมูลผู้แจ้ง</h3>
+    <div class="fields">
+      <label>ตำแหน่ง<input name="position" required maxlength="100"></label>
+      <label>สังกัด<input name="department" required maxlength="100" placeholder="กลุ่มสาระหรือกลุ่มงาน"></label>
+      <label>เบอร์ติดต่อ<input name="phone" type="tel" required maxlength="20"></label>
+    </div>
+    <button class="primary">ส่งคำแจ้งซ่อม</button>
+  </form>
+  <div id="mine" class="card" hidden><h2>งานแจ้งซ่อมของฉัน</h2><div id="list"></div></div>
 </main>
 <script src="config.js"></script>
 <script src="demo.js"></script>

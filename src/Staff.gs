@@ -15,7 +15,7 @@ function staffLoad_(token) {
     if (a.status !== GOOD) c.bad += 1;
   });
   return {
-    me: Object.assign({ password: mine ? (mine.given ? 'given' : 'own') : 'none', editBuildings: canEdit_(me, AREA.BUILDING), editAssets: canEdit_(me, AREA.ASSET), manageDuties: canManage_(me, AREA.BUILDING), manageStaff: manager }, me),
+    me: Object.assign({ password: mine ? (mine.given ? 'given' : 'own') : 'none', editBuildings: canEdit_(me, AREA.BUILDING), editAssets: canEdit_(me, AREA.ASSET), manageDuties: canManage_(me, AREA.BUILDING), manageStaff: manager, manageSigners: { asset: canManage_(me, AREA.ASSET), building: canManage_(me, AREA.BUILDING) } }, me),
     fy: fiscalYear_(),
     buildings: read_('buildings').map(clean_),
     rooms: read_('rooms').map(clean_),
@@ -24,7 +24,10 @@ function staffLoad_(token) {
     staff: manager ? read_('staff').map((x) => Object.assign(clean_(x), me.owner ? { hasPassword: !!password_(x.email.toLowerCase()) } : {})) : null,
     duties: read_('duties').map(clean_),
     people: read_('staff').map((x) => ({ email: x.email.toLowerCase(), name: x.name })),
-    lists: { roles: ROLES, areas: AREAS, basis: BASIS, statuses: ASSET_STATUS },
+    repairs: visibleRepairs_(me).reverse().slice(0, 300).map((r) => ({ no: r.no, kind: r.kind, status: r.status, createdAt: r.createdAt, urgency: r.urgency, buildingId: r.buildingId, room: r.room, detail: r.detail, name: r.name,
+      waiting: (json_(r.steps, []).find((s) => !s.result) || { role: '' }).role })),
+    signers: { asset: signers_('asset'), building: signers_('building') },
+    lists: { roles: ROLES, areas: AREAS, basis: BASIS, statuses: ASSET_STATUS, methods: METHODS },
   };
 }
 

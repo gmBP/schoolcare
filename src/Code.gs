@@ -1,11 +1,16 @@
 // ระบบหลังบ้าน School Care: หน้าเว็บอยู่บน GitHub Pages (docs/) และเรียกเข้ามาทาง doPost
 //
 // ลิงก์นี้เปิดสาธารณะ ใครก็เรียกได้ ทุกคำสั่งจึงต้องตรวจสิทธิ์เอง
-// ระยะแรกมีเฉพาะคำสั่งของเจ้าหน้าที่ ทุกคำสั่งที่อ่านหรือแก้ข้อมูลต้องมี token
+// ผู้แจ้งทั่วไปใช้ได้เฉพาะคำสั่งแจ้งซ่อม คำสั่งของเจ้าหน้าที่ต้องมี token
 
 // เป็นฟังก์ชันเพราะ Apps Script โหลดไฟล์ทีละไฟล์ ค่าที่อ้างถึงไฟล์อื่นจึงต้องอ่านตอนใช้งาน
 function actions_() {
   return {
+    // ผู้แจ้งทั่วไป
+    getPlaces: getPlaces_, getRoomAssets: getRoomAssets_, submitRepair: submitRepair_, getMyRepairs: getMyRepairs_,
+    // เจ้าหน้าที่
+    getRepair: getRepair_, getRepairPhoto: getRepairPhoto_, planRepair: planRepair_, markPrinted: markPrinted_,
+    signStep: signStep_, undoStep: undoStep_, cancelRepair: cancelRepair_, workRepair: workRepair_, saveSigners: saveSigners_,
     staffSignIn: staffSignIn_, staffRequestCode: staffRequestCode_, staffVerifyCode: staffVerifyCode_,
     staffChangePassword: staffChangePassword_, staffSetPassword: staffSetPassword_,
     staffLoad: staffLoad_, saveStaff: saveStaff_, removeStaff: removeStaff_, saveDuty: saveDuty_, removeDuty: removeDuty_,

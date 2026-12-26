@@ -1,5 +1,5 @@
 // จำลองบริการของ Apps Script ในเบราว์เซอร์ สำหรับโหมดทดลองเท่านั้น ข้อมูลอยู่ในเครื่องของผู้ลอง
-const STORE_KEY = 'schoolcare-demo-1';
+const STORE_KEY = 'schoolcare-demo-2';
 const OWNER = 'demo@bp-school.ac.th';
 const memory = typeof localStorage === 'undefined' ? null : localStorage;
 let data = { sheets: {}, props: {} };
@@ -36,10 +36,19 @@ const PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => da
 const CacheService = { getScriptCache: () => ({ get: () => null, put() {}, remove() {} }) };
 const LockService = { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) };
 const Session = { getEffectiveUser: () => ({ getEmail: () => OWNER }) };
-const DriveApp = { createFolder: () => ({ getId: () => 'demo' }) };
-const MailApp = { sendEmail() { throw new Error('โหมดทดลองไม่ส่งอีเมล'); } };
+const fileOf = (id) => ({ getId: () => id, getBlob: () => ({ getBytes: () => data.files[id] }) });
+const DriveApp = {
+  createFolder: () => ({ getId: () => 'demo' }),
+  getFolderById: () => ({ createFile: (blob) => { const id = Utilities.getUuid(); data.files = data.files || {}; data.files[id] = blob.getBytes(); return fileOf(id); } }),
+  getFileById: fileOf,
+};
+const MailApp = { sendEmail() {} }; // โหมดทดลองไม่ส่งอีเมล
 const ContentService = { MimeType: {}, createTextOutput: (text) => ({ text, setMimeType() { return this; } }) };
 const Utilities = {
+  // ในโหมดทดลองเก็บรูปเป็น base64 ไว้ตรง ๆ
+  base64Decode: (s) => s,
+  base64Encode: (s) => s,
+  newBlob: (bytes) => ({ getBytes: () => bytes }),
   getUuid: () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (Math.random() * 16) >> (c / 4)).toString(16)),
   // ไม่ใช่การเข้ารหัสจริง ใช้แค่ให้โหมดทดลองทำงาน
   computeHmacSha256Signature: (t, k) => { let h = 5381; for (const c of k + t) h = (h * 33 + c.charCodeAt(0)) >>> 0; return h; },

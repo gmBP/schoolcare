@@ -1,0 +1,279 @@
+// แจ้งซ่อม บันทึกข้อความ อค.04-1 (ครุภัณฑ์) และ อค.05-1 (อาคารสถานที่) และการรายงานผลลงนามตามลำดับ
+// กระดาษเป็นหลักฐานจริง ระบบพิมพ์บันทึกให้เสนอลงนาม แล้วเจ้าหน้าที่นำผลมากดตามลำดับ
+
+const KIND = { asset: { code: 'อค.04-1', area: 'พัสดุ', label: 'ครุภัณฑ์' }, building: { code: 'อค.05-1', area: 'อาคารสถานที่', label: 'อาคารสถานที่' } };
+const REPAIR = { NEW: 'รอเสนอ', SIGNING: 'รอลงนาม', APPROVED: 'อนุมัติแล้ว', WORKING: 'กำลังซ่อม', DONE: 'ซ่อมเสร็จ', REJECTED: 'ไม่อนุมัติ', CANCELLED: 'ยกเลิก' };
+const CATEGORIES = ['ประตู หน้าต่าง', 'พื้น กระเบื้อง', 'ผนัง ฝ้าเพดาน', 'หลังคา', 'ไฟฟ้า', 'ประปา สุขาภิบาล', 'อื่น ๆ'];
+const METHODS = ['ช่างของโรงเรียนซ่อม', 'จัดซื้อวัสดุมาซ่อม', 'จ้างเหมาซ่อม'];
+const URGENCY = ['ปกติ', 'เร่งด่วน'];
+const MAX_PHOTOS = 3;
+const MAX_PHOTO_CHARS = 1500000;
+const DAILY_PER_EMAIL = 10;
+const DAILY_ALL = 100;
+
+// ผู้แจ้งเป็นขั้นแรกเสมอ ชื่อในช่องนี้มาจากคำแจ้ง
+const DEFAULT_STEPS = {
+  asset: ['เจ้าหน้าที่พัสดุ', 'หัวหน้างานพัสดุ', 'รองผู้อำนวยการกลุ่มบริหารงบประมาณ', 'ผู้อำนวยการโรงเรียน'],
+  building: ['เจ้าหน้าที่อาคารสถานที่', 'หัวหน้างานอาคารสถานที่', 'รองผู้อำนวยการกลุ่มบริหารทั่วไป', 'ผู้อำนวยการโรงเรียน'],
+};
+
+const json_ = (s, fallback) => { try { return JSON.parse(s) || fallback; } catch (e) { return fallback; } };
+
+/** ลำดับลงนามที่ตั้งไว้ ถ้ายังไม่ตั้งใช้ค่าเริ่มต้น */
+function signers_(kind) {
+  const set = read_('signers').filter((s) => s.kind === kind).sort((a, b) => Number(a.order) - Number(b.order));
+  return set.length ? set.map((s) => ({ role: s.role, name: s.name, title: s.title })) : DEFAULT_STEPS[kind].map((role) => ({ role: role, name: '', title: role }));
+}
+
+function saveSigners_(token, kind, list) {
+  if (!KIND[kind]) throw userError_('ไม่รู้จักชนิดเอกสาร');
+  const me = requireStaff_(token);
+  if (!canManage_(me, KIND[kind].area)) throw userError_('เฉพาะหัวหน้างาน' + KIND[kind].area + 'ที่ตั้งลำดับลงนามได้');
+  if (!Array.isArray(list) || !list.length || list.length > 10) throw userError_('ลำดับลงนามต้องมี 1 ถึง 10 ขั้น');
+  const rows = list.map((s, i) => ({ kind: kind, order: String(i + 1), role: text_(s.role, 'ขั้นลงนาม', 100, true), name: text_(s.name, 'ชื่อ-สกุล', 100), title: text_(s.title, 'ตำแหน่ง', 150) }));
+  withLock_(() => {
+    read_('signers').filter((s) => s.kind === kind).map((s) => s.row).sort((a, b) => b - a).forEach((row) => deleteRow_('signers', row));
+    appendAll_('signers', rows);
+    log_(KIND[kind].code, me.email, 'ตั้งลำดับลงนาม', rows.map((r) => r.role).join(' → '));
+  });
+  return staffLoad_(token);
+}
+
+// ---------- ผู้แจ้งทั่วไป ----------
+
+/** อาคาร ห้อง และหมวด สำหรับแบบแจ้งซ่อม ไม่มีข้อมูลอื่น */
+function getPlaces_() {
+  return {
+    buildings: read_('buildings').map((b) => ({ id: b.id, name: b.name })),
+    rooms: read_('rooms').map((r) => ({ buildingId: r.buildingId, number: r.number, name: r.name })),
+    categories: CATEGORIES,
+  };
+}
+
+/** ครุภัณฑ์ในห้อง เฉพาะเลขและชื่อ ไม่บอกราคาและผู้ใช้ */
+function getRoomAssets_(buildingId, room) {
+  return read_('assets').filter((a) => a.buildingId === String(buildingId) && a.room === String(room) && a.status !== 'จำหน่ายแล้ว')
+    .map((a) => ({ id: a.id, code: a.code, name: a.name }));
+}
+
+/** รูป JPEG ที่หน้าเว็บย่อแล้ว ส่งมาเป็น data URL */
+function photoBytes_(url) {
+  const m = String(url).match(/^data:image\/jpeg;base64,([A-Za-z0-9+/]+=*)$/);
+  if (!m || String(url).length > MAX_PHOTO_CHARS || m[1].indexOf('/9j/') !== 0) throw userError_('รูปถ่ายไม่ถูกต้องหรือใหญ่เกินไป');
+  return Utilities.base64Decode(m[1]);
+}
+
+/** เลขที่ อค.04-1/001/ปีงบประมาณ เริ่มใหม่ทุก 1 ต.ค. ต้องเรียกภายใน withLock_ */
+function nextRepairNo_(kind, all) {
+  const prefix = KIND[kind].code + '/';
+  const suffix = '/' + fiscalYear_();
+  const last = all.filter((r) => r.no.indexOf(prefix) === 0 && r.no.slice(-suffix.length) === suffix)
+    .reduce((max, r) => Math.max(max, Number(r.no.split('/')[1]) || 0), 0);
+  return prefix + String(last + 1).padStart(3, '0') + suffix;
+}
+
+function submitRepair_(input) {
+  const email = checkEmail_(input.email);
+  const kind = oneOf_(input.kind, Object.keys(KIND), 'ประเภทงาน');
+  const r = {
+    kind: kind, email: email, status: REPAIR.NEW,
+    name: text_(input.name, 'ชื่อ-สกุล', 100, true), position: text_(input.position, 'ตำแหน่ง', 100, true),
+    department: text_(input.department, 'สังกัด', 100, true), phone: text_(input.phone, 'เบอร์ติดต่อ', 20, true),
+    detail: text_(input.detail, 'อาการที่พบ', 1000, true), urgency: oneOf_(input.urgency, URGENCY, 'ความเร่งด่วน'),
+  };
+  const building = findBuilding_(input.buildingId);
+  r.buildingId = building.id;
+  r.room = text_(input.room, 'ห้อง', 30, kind === 'asset');
+  if (r.room) findRoom_(building.id, r.room);
+  let chosen = [];
+  if (kind === 'asset') {
+    const ids = Array.isArray(input.assets) ? input.assets.map(String) : [];
+    chosen = getRoomAssets_(building.id, r.room).filter((a) => ids.indexOf(a.id) >= 0);
+    // ของที่ยังไม่มีในทะเบียนแจ้งได้ โดยเขียนชื่อเอง
+    r.category = text_(input.other, 'ชื่อครุภัณฑ์', 100);
+    if (!chosen.length && !r.category) throw userError_('กรุณาเลือกครุภัณฑ์ หรือพิมพ์ชื่อครุภัณฑ์ที่เสีย');
+    if (chosen.length > 20) throw userError_('เลือกครุภัณฑ์ได้ไม่เกิน 20 รายการต่อครั้ง');
+  } else {
+    r.category = oneOf_(input.category, CATEGORIES, 'หมวดงาน');
+  }
+  r.assets = JSON.stringify(chosen);
+  const photos = Array.isArray(input.photos) ? input.photos : [];
+  if (photos.length > MAX_PHOTOS) throw userError_('แนบรูปได้ไม่เกิน ' + MAX_PHOTOS + ' รูป');
+  const bytes = photos.map(photoBytes_);
+
+  withLock_(() => {
+    const all = read_('repairs');
+    const today = now_().slice(0, 10);
+    const sent = all.filter((x) => x.createdAt.slice(0, 10) === today);
+    // ลิงก์เปิดสาธารณะ จำกัดจำนวนต่อวันกันการส่งรัว
+    if (sent.filter((x) => x.email === email).length >= DAILY_PER_EMAIL || sent.length >= DAILY_ALL) throw userError_('วันนี้มีการแจ้งครบจำนวนแล้ว กรุณาติดต่อเจ้าหน้าที่');
+    r.no = nextRepairNo_(kind, all);
+    r.createdAt = r.updatedAt = now_();
+    const folder = bytes.length && DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER_ID'));
+    r.files = JSON.stringify(bytes.map((b, i) => folder.createFile(Utilities.newBlob(b, 'image/jpeg', r.no.replace(/\//g, '-') + '-' + (i + 1) + '.jpg')).getId()));
+    r.steps = JSON.stringify([{ role: 'ผู้แจ้ง', name: r.name, title: r.position }].concat(signers_(kind)));
+    append_('repairs', r);
+    log_(r.no, email, 'แจ้งซ่อม', r.detail);
+    chosen.forEach((a) => log_(a.id, email, 'แจ้งซ่อม', r.no + ' ' + r.detail));
+  });
+  notify_(r, building.name);
+  return { no: r.no };
+}
+
+/** แจ้งเจ้าหน้าที่ของสายงานทางอีเมล ส่งไม่ได้ก็ไม่ให้การแจ้งล้มเหลว */
+function notify_(r, buildingName) {
+  try {
+    const to = read_('staff').filter((s) => (s.role === ROLE.HEAD || s.role === ROLE.OFFICER) && s.area === KIND[r.kind].area).map((s) => s.email);
+    if (!to.length) return;
+    MailApp.sendEmail({ to: to.join(','), name: SENDER, subject: 'แจ้งซ่อม ' + r.no + (r.urgency === 'เร่งด่วน' ? ' (เร่งด่วน)' : ''),
+      body: r.name + ' แจ้งซ่อม ' + buildingName + (r.room ? ' ห้อง ' + r.room : '') + '\n' + r.detail + '\n\nเข้าส่วนเจ้าหน้าที่เพื่อดำเนินการ' });
+  } catch (e) {
+    console.error(e.stack || e);
+  }
+}
+
+/** ใครกรอกอีเมลใดก็ดูได้ จึงคืนเฉพาะสถานะ ไม่มีเบอร์โทรและรูป */
+function getMyRepairs_(value) {
+  const email = checkEmail_(value);
+  const names = read_('buildings').reduce((o, b) => { o[b.id] = b.name; return o; }, {});
+  return read_('repairs').filter((r) => r.email === email).reverse().slice(0, 50).map((r) => {
+    const steps = json_(r.steps, []);
+    const waiting = steps.find((s) => !s.result);
+    return { no: r.no, createdAt: r.createdAt, status: r.status, place: (names[r.buildingId] || '') + (r.room ? ' ห้อง ' + r.room : ''), detail: r.detail, waiting: r.status === REPAIR.SIGNING && waiting ? waiting.role : '' };
+  });
+}
+
+// ---------- เจ้าหน้าที่ ----------
+
+function repairView_(r) {
+  return Object.assign(clean_(r), { assets: json_(r.assets, []), files: json_(r.files, []), steps: json_(r.steps, []) });
+}
+
+/** ผู้รับผิดชอบเห็นเฉพาะอาคารหรือห้องที่ได้รับมอบหมายและที่ตนแจ้ง คนอื่นในรายชื่อเห็นทั้งหมด */
+function visibleRepairs_(me) {
+  const all = read_('repairs');
+  if (me.role !== ROLE.KEEPER) return all;
+  const fy = String(fiscalYear_());
+  const mine = read_('duties').filter((d) => d.email === me.email && d.fy === fy);
+  return all.filter((r) => r.email === me.email || mine.some((d) => d.buildingId === r.buildingId && (!d.room || d.room === r.room)));
+}
+
+function findRepair_(me, no) {
+  const r = visibleRepairs_(me).find((x) => x.no === String(no));
+  if (!r) throw userError_('ไม่พบรายการแจ้งซ่อม');
+  return r;
+}
+
+const canWork_ = (me, kind) => canEdit_(me, KIND[kind].area) || (me.role === ROLE.TECH && inArea_(me, KIND[kind].area));
+
+function getRepair_(token, no) {
+  const me = requireStaff_(token);
+  const r = findRepair_(me, no);
+  return { repair: repairView_(r), canEdit: canEdit_(me, KIND[r.kind].area), canWork: canWork_(me, r.kind), history: read_('history').filter((h) => h.ref === r.no).map(clean_).reverse() };
+}
+
+function getRepairPhoto_(token, no, id) {
+  const r = findRepair_(requireStaff_(token), no);
+  if (json_(r.files, []).indexOf(String(id)) < 0) throw userError_('ไม่พบรูป');
+  return 'data:image/jpeg;base64,' + Utilities.base64Encode(DriveApp.getFileById(String(id)).getBlob().getBytes());
+}
+
+/** แก้รายการใต้ล็อก change(r, me) คืนข้อความลงประวัติ [รายการ, รายละเอียด] */
+function updateRepair_(token, no, allowed, change) {
+  const me = requireStaff_(token);
+  withLock_(() => {
+    const r = findRepair_(me, no);
+    if (!allowed(me, r.kind)) throw userError_('ไม่มีสิทธิ์ดำเนินการรายการนี้');
+    const entry = change(r, me);
+    r.updatedAt = now_();
+    update_('repairs', r);
+    log_(r.no, me.email, entry[0], entry[1]);
+  });
+  return getRepair_(token, no);
+}
+
+const editRight_ = (me, kind) => canEdit_(me, KIND[kind].area);
+const isOpen_ = (r) => r.status === REPAIR.NEW || r.status === REPAIR.SIGNING;
+
+/** ความเห็นเจ้าหน้าที่ที่จะพิมพ์ในบันทึก */
+function planRepair_(token, no, input) {
+  return updateRepair_(token, no, editRight_, (r) => {
+    if (!isOpen_(r)) throw userError_('รายการนี้ลงนามครบหรือปิดแล้ว แก้ไม่ได้');
+    r.method = oneOf_(input.method, METHODS, 'วิธีดำเนินการ');
+    r.estimate = number_(input.estimate, 'ประมาณการค่าใช้จ่าย');
+    r.opinion = text_(input.opinion, 'ความเห็น', 500);
+    return ['บันทึกความเห็น', r.method + (r.estimate ? ' ประมาณ ' + r.estimate + ' บาท' : '')];
+  });
+}
+
+function markPrinted_(token, no) {
+  return updateRepair_(token, no, editRight_, (r) => {
+    r.printedAt = now_();
+    if (r.status === REPAIR.NEW) r.status = REPAIR.SIGNING;
+    return ['พิมพ์บันทึก', ''];
+  });
+}
+
+/** บันทึกผลขั้นถัดไปเท่านั้น index ต้องตรงกับขั้นที่รออยู่ กันกดซ้ำหรือข้ามขั้น */
+function signStep_(token, no, index, input) {
+  return updateRepair_(token, no, editRight_, (r, me) => {
+    if (!isOpen_(r)) throw userError_('รายการนี้ลงนามครบหรือปิดแล้ว');
+    const steps = json_(r.steps, []);
+    const next = steps.findIndex((s) => !s.result);
+    if (next < 0 || next !== Number(index)) throw userError_('ลำดับเปลี่ยนไปแล้ว กรุณาเปิดรายการใหม่');
+    const approve = input.result === 'yes';
+    if (!approve && input.result !== 'no') throw userError_('กรุณาเลือกผลการลงนาม');
+    const date = text_(input.date, 'วันที่ลงนาม', 10, true);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > now_().slice(0, 10) || date < r.createdAt.slice(0, 10)) throw userError_('วันที่ลงนามต้องอยู่ระหว่างวันที่แจ้งถึงวันนี้');
+    Object.assign(steps[next], { result: input.result, date: date, note: text_(input.note, 'หมายเหตุ', 300, !approve), by: me.email });
+    r.steps = JSON.stringify(steps);
+    r.status = !approve ? REPAIR.REJECTED : next === steps.length - 1 ? REPAIR.APPROVED : REPAIR.SIGNING;
+    if (r.status === REPAIR.APPROVED) setAssetStatus_(r, me.email, 'ชำรุด', 'อนุมัติซ่อม');
+    return [approve ? 'ลงนามแล้ว' : 'ไม่อนุมัติ', steps[next].role + ' ' + date + (steps[next].note ? ' · ' + steps[next].note : '')];
+  });
+}
+
+/** ยกเลิกผลขั้นล่าสุดเมื่อกดผิด ทำได้ก่อนเริ่มซ่อม */
+function undoStep_(token, no) {
+  return updateRepair_(token, no, editRight_, (r) => {
+    const steps = json_(r.steps, []);
+    const last = steps.filter((s) => s.result).length - 1;
+    if (last < 0 || [REPAIR.SIGNING, REPAIR.APPROVED, REPAIR.REJECTED].indexOf(r.status) < 0) throw userError_('ไม่มีขั้นให้ยกเลิก');
+    const role = steps[last].role;
+    ['result', 'date', 'note', 'by'].forEach((k) => delete steps[last][k]);
+    r.steps = JSON.stringify(steps);
+    r.status = REPAIR.SIGNING;
+    return ['ยกเลิกผลลงนาม', role];
+  });
+}
+
+function cancelRepair_(token, no, reason) {
+  return updateRepair_(token, no, editRight_, (r) => {
+    if (!isOpen_(r)) throw userError_('ยกเลิกได้เฉพาะรายการที่ยังลงนามไม่ครบ');
+    r.status = REPAIR.CANCELLED;
+    return ['ยกเลิก', text_(reason, 'เหตุผล', 300, true)];
+  });
+}
+
+function setAssetStatus_(r, who, status, action) {
+  const ids = json_(r.assets, []).map((a) => a.id);
+  read_('assets').filter((a) => ids.indexOf(a.id) >= 0 && a.status !== status && a.status !== 'จำหน่ายแล้ว').forEach((a) => {
+    update_('assets', Object.assign(a, { status: status }));
+    log_(a.id, who, action, r.no + ' สภาพ ' + status);
+  });
+}
+
+/** ช่างหรือเจ้าหน้าที่บันทึกงาน: เริ่มซ่อม หรือ ซ่อมเสร็จ */
+function workRepair_(token, no, input) {
+  return updateRepair_(token, no, canWork_, (r, me) => {
+    if (r.status !== REPAIR.APPROVED && r.status !== REPAIR.WORKING) throw userError_('บันทึกงานได้หลังอนุมัติแล้ว');
+    r.workNote = text_(input.workNote, 'บันทึกการซ่อม', 1000, input.done === 'yes');
+    r.cost = number_(input.cost, 'ค่าใช้จ่ายจริง');
+    r.status = input.done === 'yes' ? REPAIR.DONE : REPAIR.WORKING;
+    if (r.status === REPAIR.DONE) {
+      r.doneAt = now_();
+      setAssetStatus_(r, me.email, 'ปกติ', 'ซ่อมเสร็จ');
+    }
+    return [r.status, r.workNote];
+  });
+}

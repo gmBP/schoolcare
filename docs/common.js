@@ -40,3 +40,8 @@ if (demo) {
   $('#demoBar').hidden = false;
   $('#demoReset').onclick = () => { demo.reset(); try { sessionStorage.clear(); } catch (e) { /* ไม่มีที่เก็บ */ } location.reload(); };
 }
+
+const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+/** '2026-12-24...' เป็น '24 ธันวาคม 2569' */
+const thaiDate = (iso) => (iso ? Number(iso.slice(8, 10)) + ' ' + MONTHS[Number(iso.slice(5, 7)) - 1] + ' ' + (Number(iso.slice(0, 4)) + 543) : '');
+const repairTag = (status) => `<span class="tag ${{ ซ่อมเสร็จ: '', อนุมัติแล้ว: '', ไม่อนุมัติ: 'bad', ยกเลิก: 'off' }[status] ?? 'wait'}">${esc(status)}</span>`;

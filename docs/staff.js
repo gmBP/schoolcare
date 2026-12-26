@@ -115,7 +115,7 @@ const json = (s) => { try { return JSON.parse(s) || {}; } catch (e) { return {};
 const STRUCTURE = ['ฐานราก', 'เสาและคาน', 'พื้น', 'ผนัง', 'โครงหลังคา', 'วัสดุมุง', 'ฝ้าเพดาน', 'บันได'];
 const SYSTEMS = ['ไฟฟ้า', 'ประปาและสุขาภิบาล', 'ป้องกันอัคคีภัย', 'ปรับอากาศ', 'เครือข่ายและกล้อง', 'สายล่อฟ้า'];
 
-const TITLES = { home: 'ภาพรวม', buildings: 'ทะเบียนอาคาร', building: 'ทะเบียนอาคาร', assets: 'ทะเบียนครุภัณฑ์', asset: 'ทะเบียนครุภัณฑ์', receive: 'รับครุภัณฑ์', settings: 'ตั้งค่า' };
+const TITLES = { home: 'ภาพรวม', repairs: 'งานซ่อมแซม', repair: 'งานซ่อมแซม', memo: 'บันทึกข้อความ', buildings: 'ทะเบียนอาคาร', building: 'ทะเบียนอาคาร', assets: 'ทะเบียนครุภัณฑ์', asset: 'ทะเบียนครุภัณฑ์', receive: 'รับครุภัณฑ์', settings: 'ตั้งค่า' };
 
 function go(next) {
   page = next;
@@ -124,7 +124,7 @@ function go(next) {
   $('.hero').hidden = page.name !== 'home';
   $('#heroTitle').textContent = 'ดูแลอาคารและครุภัณฑ์ ปีงบ ' + db.fy;
   $('#heroText').textContent = db.me.role + ' · ' + db.me.area;
-  const tab = { building: 'buildings', asset: 'assets', receive: 'assets' }[page.name] || page.name;
+  const tab = { repair: 'repairs', memo: 'repairs', building: 'buildings', asset: 'assets', receive: 'assets' }[page.name] || page.name;
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.go === tab));
   document.title = TITLES[page.name] + ' · School Care';
   VIEWS[page.name]();
@@ -137,9 +137,11 @@ const VIEWS = {
   home() {
     const total = Object.values(db.counts).reduce((s, c) => ({ total: s.total + c.total, bad: s.bad + c.bad }), { total: 0, bad: 0 });
     const mine = db.duties.filter((d) => d.email === db.me.email && d.fy === String(db.fy));
-    $('#kpis').innerHTML = [[db.buildings.length, 'อาคาร'], [db.rooms.length, 'ห้อง'], [total.total, 'ครุภัณฑ์'], [total.bad, 'สภาพไม่ปกติ', 'warn']]
+    const pending = db.repairs.filter((r) => PENDING.includes(r.status));
+    $('#kpis').innerHTML = [[pending.length, 'งานซ่อมค้าง'], [pending.filter((r) => r.urgency === 'เร่งด่วน').length, 'เร่งด่วน', 'warn'], [total.total, 'ครุภัณฑ์'], [total.bad, 'สภาพไม่ปกติ', 'warn']]
       .map(([n, label, kind]) => `<div class="kpi ${kind || ''}"><b>${n.toLocaleString('th-TH')}</b><span>${label}</span></div>`).join('');
     $('#view').innerHTML = `
+      <div class="card"><div class="row"><h2>งานซ่อมที่รอดำเนินการ</h2><button data-go="repairs">ดูทั้งหมด</button></div>${repairRows(pending.slice(0, 5))}</div>
       <div class="card"><h2>ความรับผิดชอบของฉัน ปีงบ ${db.fy}</h2>
       ${table(['อาคาร', 'ห้อง', 'รับผิดชอบตาม'], mine.map((d) => `<tr><td><button class="link" data-building="${esc(d.buildingId)}">${esc(buildingName(d.buildingId))}</button></td><td>${esc(d.room || 'ทั้งอาคาร')}</td><td>${esc(d.basis + ' ' + d.unit)}</td></tr>`))}</div>`;
   },
@@ -233,7 +235,8 @@ const VIEWS = {
         ${input('confirm', 'รหัสผ่านใหม่อีกครั้ง', '', 'type="password" required autocomplete="new-password"')}</div><button class="primary">เปลี่ยนรหัสผ่าน</button></form></div>
       ${db.staff ? `<div class="card"><h2>ผู้ใช้และสิทธิ์</h2>
         ${table(['ชื่อ', 'อีเมล', 'ระดับ', 'สายงาน', ''], db.staff.map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.email)}</td><td>${esc(s.role)}</td><td>${esc(s.area)}</td><td><button class="link" data-staff="${esc(s.email)}">แก้ไข</button> <button class="link danger" data-remove="${esc(s.email)}">ลบ</button></td></tr>`))}
-        <div id="form"></div><p><button data-staff="">เพิ่มผู้ใช้</button></p></div>` : ''}`;
+        <div id="form"></div><p><button data-staff="">เพิ่มผู้ใช้</button></p></div>` : ''}
+      ${signerCards()}`;
   },
 };
 
@@ -278,6 +281,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || !db || b.type === 'submit' && b.form) return;
   const d = b.dataset;
+  if (repairClick(b, d)) return;
   if (d.go) { if (d.go === 'assets' && b.closest('nav, .hero')) filter = { q: '', buildingId: '', status: '', page: 1 }; return go({ name: d.go }); }
   if (d.building) return go({ name: 'building', id: d.building });
   if (d.assets) { filter = { q: '', buildingId: d.assets, room: d.room || '', status: '', page: 1 }; return go({ name: 'assets' }); }
@@ -302,6 +306,7 @@ document.addEventListener('submit', (e) => {
   if (!form.closest('#view')) return;
   e.preventDefault();
   const f = readForm(form);
+  if (repairSubmit(form, f, e.submitter)) return;
   if ('search' in form.dataset) { filter = { ...f, room: f.buildingId === filter.buildingId ? filter.room : '', page: 1 }; return go({ name: 'assets' }); }
   if ('password' in form.dataset) {
     if (weak(f)) return message(weak(f), true);
@@ -338,12 +343,3 @@ document.addEventListener('submit', (e) => {
   });
 });
 
-if (demo) {
-  $('#demoLogin').insertAdjacentHTML('beforeend', demo.users.map(([email, label, can]) => `<button type="button" class="card tile" data-demo="${email}"><b>${esc(label)}</b><br><span class="mute">${esc(can)}</span></button>`).join(''));
-  $('#demoLogin').onclick = (e) => {
-    const b = e.target.closest('[data-demo]');
-    if (b) busy(b, async () => { setSession(demo.signIn(b.dataset.demo)); await start(); });
-  };
-}
-if (session) start().catch((e) => { signedOut(); message(e.message, true); });
-else signedOut();

@@ -110,3 +110,37 @@ details summary{cursor:pointer;color:var(--od);margin-bottom:10px}
 #results td:first-child{white-space:nowrap}
 .demo{background:#f8fafc;border-bottom:1px solid var(--line);text-align:center;padding:6px 16px;font-size:.86rem}
 #demoLogin .tile{margin-bottom:8px}
+.tag.wait{background:#fff4e0;color:#9a5b00}.tag.off{background:#eef0f3;color:var(--mute)}
+.nowrap{white-space:nowrap}
+.form{max-width:720px;margin-left:auto;margin-right:auto}
+.label{font-size:.85rem;color:var(--mute);margin:0 0 4px}
+.checks{margin-bottom:10px}.checks label{color:var(--c);font-size:.95rem;margin-bottom:6px}
+.item{padding:12px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}
+.steps{padding-left:22px}.steps li{padding:4px 0}.steps li.yes{color:var(--ok)}.steps li.no{color:var(--bad)}.steps li.now b{color:var(--od)}
+.photos{display:flex;gap:8px;flex-wrap:wrap}.photos img{width:180px;max-width:100%;border-radius:12px}
+.signer{align-items:end;border-bottom:1px solid var(--line);margin-bottom:10px;padding-bottom:10px}
+/* บันทึกข้อความ A4 */
+.paper{overflow-x:auto}
+.sheet{width:794px;min-height:1122px;margin:0 auto 16px;background:#fff;color:#000;border:1px solid var(--line);padding:44px 60px 30px 84px;font:14.5px/1.5 Sarabun,"Noto Sans Thai",sans-serif}
+.sheet p{margin:0;overflow-wrap:anywhere}.sheet p.indent{text-indent:3.2em}
+.sheet hr{border:0;border-top:1px solid #000;margin:4px 0}
+.mh{display:grid;grid-template-columns:70px 1fr 70px;align-items:center}
+.mh img{width:58px}.mh h1{font:700 28px Sarabun,sans-serif;text-align:center;margin:0}.mh span{align-self:start;text-align:right}
+.sheet .two{display:grid;grid-template-columns:1fr 1fr}
+.sheet table{font-size:13.5px;margin:4px 0}.sheet th,.sheet td{border:1px solid #000;color:#000;padding:2px 6px}
+.sheet .sg{width:280px;text-align:center;line-height:1.55}
+.sheet .own{display:flex;justify-content:flex-end;margin-top:6px}
+.sheet .op{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:10px;margin-top:8px;border-top:1px solid #999;padding-top:6px}
+.sheet .box{display:inline-block;width:12px;height:12px;border:1.5px solid #000;margin:0 4px -1px 0}
+#attach img{display:block;max-width:100%;max-height:300px;margin:10px auto}
+@media print{
+  @page{size:A4;margin:0}
+  header,nav,.hero,.demo,#msg,.noprint{display:none!important}
+  body{background:#fff}main,body:has(nav) main{padding:0!important;max-width:none}
+  .paper{overflow:visible}
+  .sheet{border:0;margin:0;width:210mm;min-height:296mm;break-after:page}
+  .sheet:last-child{break-after:auto}
+}
+@media screen and (max-width:600px){
+  .stack thead{display:none}.stack tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{display:block;border:0;padding:2px 0}.stack br+.mute{display:inline}
+}
