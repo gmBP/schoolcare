@@ -41,12 +41,11 @@ function signedOut() {
   db = null;
   $('#view').innerHTML = '';
   $('nav').hidden = $('#signout').hidden = $('#verify').hidden = true;
-  $('#back').hidden = $('.hero').hidden = false;
+  $('#back').hidden = false;
+  $('.hero').hidden = true;
   $('#ask').hidden = !!demo;
   $('#demoLogin').hidden = !demo;
   $('#who').textContent = '';
-  $('#heroTitle').textContent = 'เจ้าหน้าที่';
-  $('#heroText').textContent = demo ? 'เลือกระดับผู้ใช้เพื่อลองใช้งาน' : 'เข้าใช้งานด้วยอีเมลโรงเรียนและรหัสผ่าน';
 }
 
 async function start() {
@@ -123,7 +122,7 @@ function go(next) {
   message('');
   // แบนเนอร์ผสานเมนูเฉพาะหน้าภาพรวม หน้าอื่นใช้แถบเมนูทึบ
   $('.hero').hidden = page.name !== 'home';
-  $('#heroTitle').textContent = 'ภาพรวม ปีงบ ' + db.fy;
+  $('#heroTitle').textContent = 'ดูแลอาคารและครุภัณฑ์ ปีงบ ' + db.fy;
   $('#heroText').textContent = db.me.role + ' · ' + db.me.area;
   const tab = { building: 'buildings', asset: 'assets', receive: 'assets' }[page.name] || page.name;
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.go === tab));
@@ -138,13 +137,9 @@ const VIEWS = {
   home() {
     const total = Object.values(db.counts).reduce((s, c) => ({ total: s.total + c.total, bad: s.bad + c.bad }), { total: 0, bad: 0 });
     const mine = db.duties.filter((d) => d.email === db.me.email && d.fy === String(db.fy));
+    $('#kpis').innerHTML = [[db.buildings.length, 'อาคาร'], [db.rooms.length, 'ห้อง'], [total.total, 'ครุภัณฑ์'], [total.bad, 'สภาพไม่ปกติ', 'warn']]
+      .map(([n, label, kind]) => `<div class="kpi ${kind || ''}"><b>${n.toLocaleString('th-TH')}</b><span>${label}</span></div>`).join('');
     $('#view').innerHTML = `
-      <div class="grid">
-        <div class="card"><span class="big">${db.buildings.length}</span>อาคาร</div>
-        <div class="card"><span class="big">${db.rooms.length}</span>ห้อง</div>
-        <div class="card"><span class="big">${total.total.toLocaleString('th-TH')}</span>ครุภัณฑ์</div>
-        <div class="card"><span class="big">${total.bad.toLocaleString('th-TH')}</span>ไม่อยู่ในสภาพปกติ</div>
-      </div>
       <div class="card"><h2>ความรับผิดชอบของฉัน ปีงบ ${db.fy}</h2>
       ${table(['อาคาร', 'ห้อง', 'รับผิดชอบตาม'], mine.map((d) => `<tr><td><button class="link" data-building="${esc(d.buildingId)}">${esc(buildingName(d.buildingId))}</button></td><td>${esc(d.room || 'ทั้งอาคาร')}</td><td>${esc(d.basis + ' ' + d.unit)}</td></tr>`))}</div>`;
   },
@@ -283,7 +278,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || !db || b.type === 'submit' && b.form) return;
   const d = b.dataset;
-  if (d.go) { if (d.go === 'assets' && b.closest('nav')) filter = { q: '', buildingId: '', status: '', page: 1 }; return go({ name: d.go }); }
+  if (d.go) { if (d.go === 'assets' && b.closest('nav, .hero')) filter = { q: '', buildingId: '', status: '', page: 1 }; return go({ name: d.go }); }
   if (d.building) return go({ name: 'building', id: d.building });
   if (d.assets) { filter = { q: '', buildingId: d.assets, room: d.room || '', status: '', page: 1 }; return go({ name: 'assets' }); }
   if (d.asset) return busy(b, () => openAsset(d.asset));

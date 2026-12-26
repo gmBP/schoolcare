@@ -11,27 +11,24 @@
 </head>
 <body>
 <header><div class="in"><img class="logo" src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง"><div class="brand"><b>School Care</b><span>โรงเรียนบางพลีราษฎร์บำรุง</span></div>
-  <div class="me"><a class="button" href="staff.html">เจ้าหน้าที่</a></div></div></header>
-<div class="hero"><img src="img/banner.webp" alt=""><div><h1>School Care</h1><p>ดูแลอาคาร สถานที่ และครุภัณฑ์ของโรงเรียน</p></div></div>
+  <div class="me"><span id="who"></span><button type="button" id="change" hidden>เปลี่ยนผู้ใช้</button><a class="button" id="staffLink" href="staff.html">สำหรับเจ้าหน้าที่</a></div></div></header>
+<div class="hero" hidden><img class="banner" src="img/banner.webp" alt=""><div class="in"><div>
+  <h1>แจ้งซ่อมและดูแลอาคารของโรงเรียน</h1><p>แจ้งซ่อม ติดตามงาน และดูประวัติอาคารและครุภัณฑ์ในที่เดียว</p>
+  <div class="actions"><button type="button" disabled>แจ้งซ่อม (เปิดใช้ระยะถัดไป)</button></div></div></div></div>
 <div id="demoBar" class="demo" hidden><b>โหมดทดลอง</b> ข้อมูลทั้งหมดเป็นข้อมูลสมมติ เก็บในเครื่องนี้เท่านั้น <button type="button" id="demoReset" class="link">ล้างข้อมูลทดลอง</button></div>
-<div id="msg" role="alert" hidden></div>
 <main>
-  <form id="user" class="card narrow" hidden>
-    <h2>ผู้ใช้งานทั่วไป</h2>
-    <p class="mute">ใช้อีเมลโรงเรียน ไม่ต้องใช้รหัสผ่าน เครื่องนี้จะจำข้อมูลไว้</p>
-    <label>อีเมลโรงเรียน<input name="email" type="email" required pattern="[^@\s]+@bp-school\.ac\.th" title="ใช้อีเมล @bp-school.ac.th" autocomplete="email"></label>
-    <label>ชื่อ-สกุล<input name="name" required maxlength="100" autocomplete="name"></label>
-    <label>ตำแหน่ง<input name="position" maxlength="100"></label>
-    <label>สังกัด<input name="department" maxlength="100"></label>
-    <label>เบอร์ติดต่อ<input name="phone" type="tel" maxlength="20" autocomplete="tel"></label>
-    <button class="primary">บันทึก</button>
+  <div id="msg" role="alert" hidden></div>
+  <form id="user" class="card login" hidden>
+    <img src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง">
+    <h1>ยินดีต้อนรับ</h1>
+    <p>กรอกอีเมลโรงเรียนและชื่อเพื่อเข้าใช้งาน ครั้งต่อไประบบจะจำไว้ในเครื่องนี้</p>
+    <label>อีเมลโรงเรียน<input name="email" type="email" required pattern="[^@\s]+@bp-school\.ac\.th" title="ใช้อีเมล @bp-school.ac.th" placeholder="name@bp-school.ac.th" autocomplete="email"></label>
+    <label>คำนำหน้า<select name="title" required><option value="">เลือกคำนำหน้า</option><option>นาย</option><option>นาง</option><option>นางสาว</option><option>ดร.</option><option>ผศ.</option></select></label>
+    <div class="names"><label>ชื่อ<input name="first" required maxlength="60" autocomplete="given-name"></label><label>นามสกุล<input name="last" required maxlength="60" autocomplete="family-name"></label></div>
+    <button class="primary">เข้าใช้งาน</button>
+    <p class="mute">ถ้าใช้เครื่องร่วมกับผู้อื่น ให้กด "เปลี่ยนผู้ใช้" เมื่อใช้เสร็จ</p>
   </form>
-  <div id="hello" class="card narrow" hidden>
-    <h2 id="helloName"></h2>
-    <p class="mute" id="helloEmail"></p>
-    <p>การแจ้งซ่อมจะเปิดใช้ในระยะถัดไป</p>
-    <button type="button" id="change">เปลี่ยนผู้ใช้</button>
-  </div>
+  <div id="hello" class="card" hidden><h2>งานแจ้งซ่อมของฉัน</h2><p class="mute">การแจ้งซ่อมจะเปิดใช้ในระยะถัดไป</p></div>
 </main>
 <script src="config.js"></script>
 <script src="demo.js"></script>

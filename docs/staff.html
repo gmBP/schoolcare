@@ -11,22 +11,25 @@
 </head>
 <body>
 <header><div class="in"><img class="logo" src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง"><div class="brand"><b>School Care</b><span>ส่วนเจ้าหน้าที่</span></div>
-  <nav hidden aria-label="เมนูหลัก"><button data-go="home">ภาพรวม</button><button data-go="buildings">อาคาร</button><button data-go="assets">ครุภัณฑ์</button><button data-go="settings">ตั้งค่า</button></nav>
+  <nav hidden aria-label="เมนูหลัก"><button data-go="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>ภาพรวม</button><button data-go="buildings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h9v17M14 10h5v11M3 21h18M8 8h3M8 12h3M8 16h3"/></svg>อาคาร</button><button data-go="assets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9"/></svg>ครุภัณฑ์</button><button data-go="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4h4V5zM6 15v4h4v-4z"/></svg>ตั้งค่า</button></nav>
   <div class="me"><a href="index.html" class="button" id="back">หน้าแรก</a><span id="who"></span><button id="signout" hidden>ออกจากระบบ</button></div></div></header>
-<div class="hero"><img src="img/banner.webp" alt=""><div><h1 id="heroTitle">เจ้าหน้าที่</h1><p id="heroText">เข้าใช้งานด้วยอีเมลโรงเรียนและรหัสผ่าน</p></div></div>
+<div class="hero" hidden><img class="banner" src="img/banner.webp" alt=""><div class="in">
+  <div><h1 id="heroTitle"></h1><p id="heroText"></p><div class="actions"><button type="button" data-go="assets">ทะเบียนครุภัณฑ์</button><button type="button" data-go="buildings">ทะเบียนอาคาร</button></div></div>
+  <div class="kpis" id="kpis"></div>
+</div></div>
 <div id="demoBar" class="demo" hidden><b>โหมดทดลอง</b> ข้อมูลทั้งหมดเป็นข้อมูลสมมติ เก็บในเครื่องนี้เท่านั้น <button type="button" id="demoReset" class="link">ล้างข้อมูลทดลอง</button></div>
-<div id="msg" role="alert" hidden></div>
 <main>
-  <div id="demoLogin" class="card narrow" hidden><h2>ลองเข้าใช้งานในฐานะ</h2></div>
-  <form id="ask" class="card narrow" hidden>
-    <h2>เข้าส่วนเจ้าหน้าที่</h2>
+  <div id="msg" role="alert" hidden></div>
+  <div id="demoLogin" class="card login" hidden><img src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง"><h2>ลองเข้าใช้งานในฐานะ</h2></div>
+  <form id="ask" class="card login" hidden>
+    <img src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง"><h2>เข้าส่วนเจ้าหน้าที่</h2>
     <label>อีเมลโรงเรียน<input name="email" type="email" required autocomplete="username"></label>
     <label>รหัสผ่าน<input name="password" type="password" required autocomplete="current-password"></label>
     <label><input type="checkbox" name="remember" value="yes">จำการเข้าใช้ในเครื่องนี้ 30 วัน</label>
     <button class="primary">เข้าใช้งาน</button>
     <p><button type="button" class="link" id="forgot">ตั้งรหัสผ่านครั้งแรก หรือลืมรหัสผ่าน</button></p>
   </form>
-  <form id="verify" class="card narrow" hidden>
+  <form id="verify" class="card login" hidden>
     <h2>ตั้งรหัสผ่าน</h2>
     <label>รหัส 8 หลักจากอีเมล<input name="code" inputmode="numeric" required autocomplete="one-time-code"></label>
     <label>รหัสผ่านใหม่ (อย่างน้อย 8 ตัว มีตัวอักษรและตัวเลข)<input name="password" type="password" required autocomplete="new-password"></label>
