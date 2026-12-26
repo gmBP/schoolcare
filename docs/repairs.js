@@ -104,9 +104,8 @@ function memoHtml(r, stats) {
       <div class="ln">${line('มีความประสงค์แจ้งซ่อม ณ', where)}<span class="lb">ดังนี้</span></div>
       <table><thead><tr><th>ที่</th><th>รายการ</th><th>${asset ? 'เลขครุภัณฑ์' : 'จุดที่ชำรุด'}</th><th>อาการ/ความเสียหาย</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="indent">จึงเรียนมาเพื่อโปรดพิจารณา</div>
-      <div class="own">${sign(r.name, 'ผู้แจ้งซ่อม')}</div>
+      <div class="own"><div class="foot"><div>รหัสบันทึกข้อความ<br><b>${esc(r.no)}</b><br>เจ้าหน้าที่สแกนเพื่อเปิดงาน</div><div class="qr" role="img" aria-label="QR เปิดงาน ${esc(r.no)}">${qr.createSvgTag({ cellSize: 2, margin: 0, scalable: true })}</div></div>${sign(r.name, 'ผู้แจ้งซ่อม')}</div>
       <div class="opinions">${steps.map(cell).join('')}</div>
-      <div class="foot"><div>รหัสบันทึกข้อความ<br><b>${esc(r.no)}</b><br>เจ้าหน้าที่สแกนเพื่อเปิดงาน</div><div class="qr" role="img" aria-label="QR เปิดงาน ${esc(r.no)}">${qr.createSvgTag({ cellSize: 2, margin: 0, scalable: true })}</div></div>
     </div>
     ${r.files.length ? '<div class="sheet"><p><b>สิ่งที่ส่งมาด้วย</b> ภาพถ่ายความเสียหาย ' + esc(r.no) + '</p><div id="attach"></div></div>' : ''}`;
 }
