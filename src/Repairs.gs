@@ -88,8 +88,8 @@ function nextRepairNo_(kind, all) {
   return prefix + String(last + 1).padStart(3, '0') + suffix;
 }
 
-function submitRepair_(input) {
-  const email = checkEmail_(input.email);
+function submitRepair_(token, input) {
+  const email = requireUser_(token); // อีเมลมาจากการยืนยัน ไม่ใช่จากที่หน้าเว็บส่งมา
   const kind = oneOf_(input.kind, Object.keys(KIND), 'ประเภทงาน');
   const r = {
     kind: kind, email: email, status: REPAIR.NEW,
@@ -151,9 +151,9 @@ function notify_(r, buildingName) {
   }
 }
 
-/** ใครกรอกอีเมลใดก็ดูได้ จึงคืนเฉพาะสถานะ ไม่มีเบอร์โทรและรูป */
-function getMyRepairs_(value) {
-  const email = checkEmail_(value);
+/** เฉพาะงานของผู้ที่ยืนยันอีเมลแล้ว ไม่ส่งเบอร์โทรและรูป */
+function getMyRepairs_(token) {
+  const email = requireUser_(token);
   const names = read_('buildings').reduce((o, b) => { o[b.id] = b.name; return o; }, {});
   return read_('repairs').filter((r) => r.email === email).reverse().slice(0, 50).map((r) => {
     const steps = json_(r.steps, []);

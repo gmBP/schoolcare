@@ -34,7 +34,8 @@ const book = {
 };
 const SpreadsheetApp = { openById: () => book, create: () => book, flush() {} };
 const PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => data.props[k] || null, setProperty: (k, v) => { data.props[k] = v; }, deleteProperty: (k) => { delete data.props[k]; } }) };
-const CacheService = { getScriptCache: () => ({ get: () => null, put() {}, remove() {} }) };
+const cached = {};
+const CacheService = { getScriptCache: () => ({ get: (k) => (k in cached ? cached[k] : null), put: (k, v) => { cached[k] = v; }, remove: (k) => { delete cached[k]; } }) };
 const LockService = { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) };
 const Session = { getEffectiveUser: () => ({ getEmail: () => OWNER }) };
 const fileOf = (id) => ({ getId: () => id, getBlob: () => ({ getBytes: () => data.files[id] }) });
@@ -43,7 +44,8 @@ const DriveApp = {
   getFolderById: () => ({ createFile: (blob) => { const id = Utilities.getUuid(); data.files = data.files || {}; data.files[id] = blob.getBytes(); return fileOf(id); } }),
   getFileById: fileOf,
 };
-const MailApp = { sendEmail() {} }; // โหมดทดลองไม่ส่งอีเมล
+let lastCode = ''; // โหมดทดลองไม่ส่งอีเมล แสดงรหัสบนหน้าจอแทน
+const MailApp = { sendEmail(m) { lastCode = (m.body.match(/\d{8}/) || [lastCode])[0]; } };
 const ContentService = { MimeType: {}, createTextOutput: (text) => ({ text, setMimeType() { return this; } }) };
 const Utilities = {
   // ในโหมดทดลองเก็บรูปเป็น base64 ไว้ตรง ๆ

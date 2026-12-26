@@ -4,7 +4,11 @@ let user = store.get(KEY);
 let view = 'home';
 let editing = false; // กำลังแก้ข้อมูลผู้แจ้ง
 // ข้อมูลครบจึงใช้งานได้ คนที่เคยเข้าไว้ก่อนต้องเติมตำแหน่ง สังกัด และเบอร์
-const ready = () => !!(user && user.position && user.department && user.phone) && !editing;
+const ready = () => !!(user && user.token && user.position && user.department && user.phone) && !editing;
+const PENDING_KEY = 'schoolcare-user-code';
+let pending = store.get(PENDING_KEY); // รอกรอกรหัส เก็บไว้เพราะมือถืออาจโหลดหน้าใหม่ตอนสลับไปเปิดอีเมล
+if (pending && Date.now() - pending.at > 10 * 60000) pending = null;
+const setPending = (next) => { pending = next; store.set(PENDING_KEY, next); };
 let places;
 let wanted; // ห้องหรือครุภัณฑ์ที่จะกรอกให้ในแบบแจ้งซ่อม
 const scanned = () => location.hash.match(/^#(asset|room)=(.+)$/); // มาจาก QR บนสติกเกอร์
@@ -15,7 +19,10 @@ const option = (value, label) => `<option value="${esc(value)}">${esc(label)}</o
 async function busy(button, work) {
   if (button) button.disabled = true;
   message('');
-  try { await work(); } catch (e) { message(e.message, true); } finally { if (button) button.disabled = false; }
+  try { await work(); } catch (e) {
+    if (e.signIn) { user = { ...user, token: '' }; store.set(KEY, user); show(); }
+    message(e.message, true);
+  } finally { if (button) button.disabled = false; }
 }
 
 function show(next) {
@@ -23,8 +30,10 @@ function show(next) {
   if (view !== 'scan' && scanned()) history.replaceState(null, '', location.pathname);
   message('');
   const ok = ready();
-  if (!ok && user && $('#user').hidden) fillMe();
-  $('#user').hidden = ok;
+  if (!ok && user && $('#user').hidden && !pending) fillMe();
+  $('#user').hidden = ok || !!pending;
+  $('#code').hidden = ok || !pending;
+  if (pending) showCodeText();
   $('nav').hidden = $('#change').hidden = !ok;
   $('#staffLink').hidden = ok;
   showWho(ok ? user.name : '', 'ผู้แจ้งซ่อม', 'tone-all');
@@ -54,7 +63,7 @@ function fillMe() {
 
 async function loadMine() {
   $('#list').innerHTML = '<p class="mute">กำลังโหลด…</p>';
-  const rows = await call('getMyRepairs', user.email).catch((e) => { $('#list').innerHTML = ''; throw e; });
+  const rows = await call('getMyRepairs', user.token).catch((e) => { $('#list').innerHTML = ''; throw e; });
   $('#list').innerHTML = rows.map((r) => `<div class="item"><div class="row"><b>${esc(r.no)}</b>${repairTag(r.status)}</div>
     <div>${esc(r.detail)}</div><div class="mute">${esc(r.place)} · แจ้ง ${esc(thaiDate(r.createdAt))}${r.waiting ? ' · รอ ' + esc(r.waiting) : ''}</div></div>`).join('') || '<p class="mute">ยังไม่มีรายการแจ้งซ่อม</p>';
 }
@@ -177,8 +186,8 @@ form.onsubmit = (event) => {
     const f = readForm(form);
     const files = [...$('#photos').files];
     if (files.length > 3) throw new Error('แนบรูปได้ไม่เกิน 3 รูป');
-    const { email, name, position, department, phone } = user;
-    const res = await call('submitRepair', { ...f, email, name, position, department, phone, items: items(), photos: await Promise.all(files.map(shrink)) });
+    const { name, position, department, phone } = user;
+    const res = await call('submitRepair', user.token, { ...f, name, position, department, phone, items: items(), photos: await Promise.all(files.map(shrink)) });
     form.reset();
     $('#rows').innerHTML = '';
     addRow();
@@ -193,17 +202,59 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-go]');
   if (b) { editing = false; show(b.dataset.go); }
 });
+function showCodeText() {
+  $('#codeText').textContent = 'ส่งรหัสไปที่ ' + pending.user.email + ' แล้ว ถ้าไม่พบใน 1-2 นาที ให้ดูในจดหมายขยะ'
+    + (demo && demo.lastCode() ? ' (โหมดทดลองไม่ส่งอีเมลจริง รหัสคือ ' + demo.lastCode() + ')' : '');
+}
+
+async function sendCode(next) {
+  const challenge = await call('userRequestCode', next.email);
+  setPending({ challenge, user: next, at: Date.now() });
+  $('#code').reset();
+  show();
+}
+
+/** บันทึกข้อมูลผู้แจ้งที่ยืนยันอีเมลแล้ว */
+function save(next) {
+  user = next;
+  store.set(KEY, user);
+  const back = editing;
+  editing = false;
+  // แก้จากแบบแจ้งซ่อม: กลับไปต่อโดยไม่ล้างสิ่งที่กรอกไว้
+  if (back && view === 'report') {
+    $('#user').hidden = $('#code').hidden = true;
+    form.hidden = false;
+    $('nav').hidden = $('#change').hidden = false;
+    $('#staffLink').hidden = true;
+    showWho(user.name, 'ผู้แจ้งซ่อม', 'tone-all');
+    showReporter();
+    return scrollTo(0, 0);
+  }
+  show(scanned() ? 'scan' : 'home');
+}
+
 $('#user').onsubmit = (e) => {
   e.preventDefault();
   const f = readForm(e.target);
-  user = { ...f, email: f.email.toLowerCase(), name: f.title + f.first + ' ' + f.last };
-  store.set(KEY, user);
-  // แก้จากแบบแจ้งซ่อม: กลับไปต่อโดยไม่ล้างสิ่งที่กรอกไว้
-  if (editing) { editing = false; form.hidden = false; $('#user').hidden = true; $('nav').hidden = $('#change').hidden = false; $('#staffLink').hidden = true; showWho(user.name, 'ผู้แจ้งซ่อม', 'tone-all'); showReporter(); return scrollTo(0, 0); }
-  show(scanned() ? 'scan' : 'home');
+  const next = { ...f, email: f.email.toLowerCase(), name: f.title + f.first + ' ' + f.last };
+  // อีเมลเดิมที่ยืนยันแล้ว แก้ข้อมูลอื่นได้เลย อีเมลใหม่ต้องยืนยันก่อน
+  if (user && user.token && user.email === next.email) { save({ ...next, token: user.token }); return message('บันทึกข้อมูลแล้ว'); }
+  busy(e.submitter, () => sendCode(next));
 };
+$('#code').onsubmit = (e) => {
+  e.preventDefault();
+  busy(e.submitter, async () => {
+    const { token } = await call('userVerifyCode', pending.challenge, readForm(e.target).code);
+    const next = { ...pending.user, token };
+    setPending(null);
+    save(next);
+    message('ลงทะเบียนสำเร็จ ยืนยันอีเมล ' + next.email + ' แล้ว แจ้งซ่อมได้เลย ครั้งต่อไปไม่ต้องกรอกอีก');
+  });
+};
+$('#resend').onclick = (e) => busy(e.target, async () => { await sendCode(pending.user); message('ส่งรหัสใหม่แล้ว'); });
+$('#wrong').onclick = () => { const back = pending.user; setPending(null); message(''); $('#code').hidden = true; $('#user').hidden = false; [...$('#user').elements].forEach((x) => { if (x.name) x.value = back[x.name] || ''; }); };
 $('#editMe').onclick = () => { editing = true; fillMe(); $('#user').hidden = false; form.hidden = true; scrollTo(0, 0); };
-$('#change').onclick = () => { editing = false; user = null; store.set(KEY, null); $('#user').reset(); form.reset(); $('#rows').innerHTML = ''; addRow(); $('#list').innerHTML = ''; show('home'); };
+$('#change').onclick = () => { editing = false; setPending(null); user = null; store.set(KEY, null); $('#user').reset(); form.reset(); $('#rows').innerHTML = ''; addRow(); $('#list').innerHTML = ''; show('home'); };
 addEventListener('hashchange', () => { if (scanned()) show('scan'); });
 addRow();
 show(scanned() ? 'scan' : 'home');

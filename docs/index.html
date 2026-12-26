@@ -30,7 +30,16 @@
     <label>สังกัด<input name="department" required maxlength="100" placeholder="กลุ่มสาระหรือกลุ่มงาน"></label>
     <label>เบอร์ติดต่อ<input name="phone" type="tel" required maxlength="20" autocomplete="tel"></label>
     <button class="primary">เข้าใช้งาน</button>
+    <p class="mute">ครั้งแรกระบบส่งรหัสยืนยันไปที่อีเมลโรงเรียนของท่าน</p>
     <p class="mute">ถ้าใช้เครื่องร่วมกับผู้อื่น ให้กด "เปลี่ยนผู้ใช้" เมื่อใช้เสร็จ</p>
+  </form>
+  <form id="code" class="card login" hidden>
+    <img src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง">
+    <h1>ยืนยันอีเมล</h1>
+    <p id="codeText"></p>
+    <label>รหัส 8 หลักจากอีเมล<input name="code" inputmode="numeric" required autocomplete="one-time-code" maxlength="8"></label>
+    <button class="primary">ยืนยันและลงทะเบียน</button>
+    <p><button type="button" class="link" id="resend">ส่งรหัสใหม่</button> · <button type="button" class="link" id="wrong">แก้อีเมล</button></p>
   </form>
   <form id="report" class="cols c2" hidden>
     <div class="col"><div class="card">

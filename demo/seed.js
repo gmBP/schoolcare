@@ -35,9 +35,10 @@ function seed() {
     run('saveSigners', token, kind, roles.map((role, i) => ({ role, title: role, name: ['นางสมมติ ตรวจสอบ', 'นายสมมติ หัวหน้า', 'นางสมมติ รองฯ', 'นายสมมติ ผู้อำนวยการ'][i] })));
   }
   const who = { email: 'teacher@bp-school.ac.th', name: 'นางสาวตัวอย่าง ใจดี', position: 'ครู', department: 'ภาษาไทย', phone: '000 000 0000', buildingId, urgency: 'ปกติ' };
+  const teacher = newUserSession_(who.email).token;
   const aircon = run('getRoomAssets', buildingId, '111')[0];
-  run('submitRepair', { ...who, kind: 'asset', room: '111', items: [{ id: aircon.id, symptom: 'เปิดแล้วไม่เย็น มีน้ำหยด' }], urgency: 'เร่งด่วน' });
-  const roof = run('submitRepair', { ...who, kind: 'building', room: '112', category: 'หลังคา', items: [{ name: 'ฝ้าเพดาน', point: 'กลางห้อง', symptom: 'ฝนตกแล้วน้ำรั่ว' }] }).no;
+  run('submitRepair', teacher, { ...who, kind: 'asset', room: '111', items: [{ id: aircon.id, symptom: 'เปิดแล้วไม่เย็น มีน้ำหยด' }], urgency: 'เร่งด่วน' });
+  const roof = run('submitRepair', teacher, { ...who, kind: 'building', room: '112', category: 'หลังคา', items: [{ name: 'ฝ้าเพดาน', point: 'กลางห้อง', symptom: 'ฝนตกแล้วน้ำรั่ว' }] }).no;
   const today = now_().slice(0, 10);
   [0, 1, 2, 3, 4].forEach((i) => run('signStep', token, roof, i, { result: 'yes', date: today }));
   run('saveDuty', token, { buildingId, fy: String(db.fy), email: 'keeper@bp-school.ac.th', basis: 'ได้รับมอบหมาย' });
@@ -52,6 +53,7 @@ if (!data.sheets[TABLES.staff[0]]) {
 
 return {
   users: USERS,
+  lastCode: () => lastCode,
   post: (body) => { const out = JSON.parse(doPost({ postData: { contents: body } }).text); save(); return out; },
   signIn: (email) => newSession_(email, false),
   reset: () => { try { memory.removeItem(STORE_KEY); } catch (e) { /* ไม่มีที่เก็บ */ } },
