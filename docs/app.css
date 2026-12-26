@@ -168,6 +168,11 @@ details summary{cursor:pointer;color:var(--od);margin-bottom:10px}
 @media screen and (max-width:600px){
   .stack thead{display:none}.stack tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{display:block;border:0;padding:2px 0}.stack br+.mute{display:inline}
 }
+/* บันทึกที่ยาวเกินหนึ่งหน้า: ลดระยะและขอบ ขนาดฟอนต์คงเดิม */
+.sheet.tight{line-height:1.1;gap:0;padding:1cm 1.5cm .5cm 2.5cm}
+.sheet.tight table,.sheet.tight .sg{line-height:1.1}
+.sheet.tight hr{margin:2px 0}.sheet.tight .cell .sg{margin-top:4px}
+@media print{.sheet.tight{padding:1cm 1.5cm .5cm 2.5cm}}
 /* คอลัมน์ตามต้นแบบ */
 .cols{display:grid;gap:0 16px;align-items:start;grid-template-columns:repeat(3,minmax(0,1fr))}
 .cols.c2{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.cols.half{grid-template-columns:repeat(2,minmax(0,1fr))}

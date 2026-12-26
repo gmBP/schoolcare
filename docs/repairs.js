@@ -114,6 +114,8 @@ VIEWS.memo = () => {
   const { repair: r, canEdit } = page.data;
   $('#view').innerHTML = `<div class="card row noprint"><button data-repair="${esc(r.no)}">กลับ</button><button class="primary" data-print>${canEdit ? 'พิมพ์เพื่อเสนอลงนาม' : 'พิมพ์'}</button></div>
     <div class="paper">${memoHtml(r, page.data.stats)}</div>`;
+  const sheet = $('.sheet');
+  document.fonts.ready.then(() => { if (sheet.offsetHeight > 1125) sheet.classList.add('tight'); });
   if (!r.files.length) return;
   Promise.all(r.files.map((id) => call_('getRepairPhoto', r.no, id))).then((urls) => {
     if ($('#attach')) $('#attach').innerHTML = urls.map((u) => `<img src="${esc(u)}" alt="ภาพถ่ายความชำรุด">`).join('');
