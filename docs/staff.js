@@ -41,7 +41,9 @@ function signedOut() {
   db = null;
   $('#view').innerHTML = '';
   $('nav').hidden = $('#signout').hidden = $('#verify').hidden = true;
-  $('#ask').hidden = $('#back').hidden = $('.hero').hidden = false;
+  $('#back').hidden = $('.hero').hidden = false;
+  $('#ask').hidden = !!demo;
+  $('#demoLogin').hidden = !demo;
   $('#who').textContent = '';
   $('#heroTitle').textContent = 'เจ้าหน้าที่';
   $('#heroText').textContent = 'เข้าใช้งานด้วยอีเมลโรงเรียนและรหัสผ่าน';
@@ -49,7 +51,7 @@ function signedOut() {
 
 async function start() {
   db = await call_('staffLoad');
-  $('#ask').hidden = $('#verify').hidden = $('#back').hidden = true;
+  $('#ask').hidden = $('#verify').hidden = $('#back').hidden = $('#demoLogin').hidden = true;
   $('nav').hidden = $('#signout').hidden = false;
   $('#who').textContent = db.me.name;
   go({ name: 'home' });
@@ -230,7 +232,7 @@ const VIEWS = {
 
   settings() {
     $('#view').innerHTML = `
-      <div class="card"><h2>รหัสผ่านของฉัน</h2><form data-password><div class="fields">
+      <div class="card"${demo ? ' hidden' : ''}><h2>รหัสผ่านของฉัน</h2><form data-password><div class="fields">
         ${input('current', 'รหัสผ่านเดิม', '', 'type="password" required autocomplete="current-password"')}
         ${input('password', 'รหัสผ่านใหม่', '', 'type="password" required autocomplete="new-password"')}
         ${input('confirm', 'รหัสผ่านใหม่อีกครั้ง', '', 'type="password" required autocomplete="new-password"')}</div><button class="primary">เปลี่ยนรหัสผ่าน</button></form></div>
@@ -341,5 +343,13 @@ document.addEventListener('submit', (e) => {
   });
 });
 
+if (demo) {
+  $('#demoLogin').insertAdjacentHTML('beforeend', demo.users.map(([email, label, can]) => `<button type="button" class="card tile" data-demo="${email}"><b>${esc(label)}</b><br><span class="mute">${esc(can)}</span></button>`).join(''));
+  $('#demoLogin').onclick = (e) => {
+    const b = e.target.closest('[data-demo]');
+    if (b) busy(b, async () => { setSession(demo.signIn(b.dataset.demo)); await start(); });
+  };
+  $('#heroText').textContent = 'เลือกระดับผู้ใช้เพื่อลองใช้งาน';
+}
 if (session) start().catch((e) => { signedOut(); message(e.message, true); });
 else signedOut();

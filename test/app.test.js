@@ -129,3 +129,14 @@ test('รับครุภัณฑ์โดยเว้นชื่อว่�
   const [a] = receive(token, { name: '' });
   assert.equal(app.run('getAsset', token, a.id).asset.name, 'เครื่องปรับอากาศ');
 });
+
+test('โหมดทดลองตรงกับโค้ดใน src และใช้งานได้', () => {
+  const fs = require('fs');
+  const built = fs.readFileSync(require.resolve('../docs/demo.js'), 'utf8');
+  assert.equal(built, require('../demo/build')(), 'แก้ src แล้วต้องรัน npm run demo');
+  const demo = new Function(built + 'return createDemo();')();
+  for (const [email] of demo.users) {
+    const out = demo.post(JSON.stringify({ action: 'staffLoad', args: [demo.signIn(email).token] }));
+    assert.equal(out.data.buildings.length, 3, out.error);
+  }
+});

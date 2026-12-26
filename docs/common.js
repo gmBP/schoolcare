@@ -8,12 +8,14 @@ addEventListener('scroll', onScroll, { passive: true });
 onScroll();
 
 // เรียก Apps Script แบบ text/plain เพื่อไม่ให้เบราว์เซอร์ส่ง preflight ซึ่ง Apps Script ตอบไม่ได้
+// ยังไม่ได้ใส่ลิงก์ /exec ใน config.js = โหมดทดลอง ใช้ข้อมูลสมมติในเครื่อง ไม่ส่งอะไรออกไป
+const demo = API_URL ? null : createDemo();
+
 async function call(action, ...args) {
-  if (!API_URL) throw new Error('ระบบกำลังติดตั้ง ยังใช้งานไม่ได้ในขณะนี้'); // ใส่ลิงก์ /exec ใน config.js
   let out;
   try {
-    const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action, args }), credentials: 'omit' });
-    out = await res.json();
+    const body = JSON.stringify({ action, args });
+    out = demo ? demo.post(body) : await (await fetch(API_URL, { method: 'POST', body, credentials: 'omit' })).json();
   } catch (e) {
     throw new Error('ติดต่อระบบไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง');
   }
@@ -33,3 +35,8 @@ const store = {
   get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } },
   set(key, value) { try { if (value) localStorage.setItem(key, JSON.stringify(value)); else localStorage.removeItem(key); } catch (e) { /* เก็บในเครื่องไม่ได้ ใช้ได้จนกว่าจะปิดหน้า */ } },
 };
+
+if (demo) {
+  $('#demoBar').hidden = false;
+  $('#demoReset').onclick = () => { demo.reset(); try { sessionStorage.clear(); } catch (e) { /* ไม่มีที่เก็บ */ } location.reload(); };
+}

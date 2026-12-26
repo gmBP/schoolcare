@@ -1,0 +1,48 @@
+// จำลองบริการของ Apps Script ในเบราว์เซอร์ สำหรับโหมดทดลองเท่านั้น ข้อมูลอยู่ในเครื่องของผู้ลอง
+const STORE_KEY = 'schoolcare-demo-1';
+const OWNER = 'demo@bp-school.ac.th';
+const memory = typeof localStorage === 'undefined' ? null : localStorage;
+let data = { sheets: {}, props: {} };
+try { data = JSON.parse(memory.getItem(STORE_KEY)) || data; } catch (e) { /* เริ่มใหม่ */ }
+const save = () => { try { memory.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) { /* เก็บไม่ได้ ใช้ได้จนปิดหน้า */ } };
+
+function sheet(name) {
+  const rows = () => data.sheets[name];
+  return {
+    getLastRow: () => rows().length,
+    getMaxRows: () => Infinity,
+    insertRowsAfter() {},
+    deleteRow: (r) => { rows().splice(r - 1, 1); },
+    setFrozenRows() {},
+    getRange(row, col, height, width) {
+      const range = {
+        setNumberFormat: () => range,
+        setFontWeight: () => range,
+        setValues: (values) => { values.forEach((v, i) => { rows()[row - 1 + i] = v.slice(); }); return range; },
+        getDisplayValues: () => Array.from({ length: height }, (_, i) => Array.from({ length: width }, (__, j) => (rows()[row - 1 + i] || [])[j] || '')),
+      };
+      return range;
+    },
+  };
+}
+const book = {
+  getId: () => 'demo',
+  getUrl: () => 'demo',
+  getSheetByName: (n) => (data.sheets[n] ? sheet(n) : null),
+  insertSheet: (n) => { data.sheets[n] = []; return sheet(n); },
+};
+const SpreadsheetApp = { openById: () => book, create: () => book, flush() {} };
+const PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => data.props[k] || null, setProperty: (k, v) => { data.props[k] = v; }, deleteProperty: (k) => { delete data.props[k]; } }) };
+const CacheService = { getScriptCache: () => ({ get: () => null, put() {}, remove() {} }) };
+const LockService = { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) };
+const Session = { getEffectiveUser: () => ({ getEmail: () => OWNER }) };
+const DriveApp = { createFolder: () => ({ getId: () => 'demo' }) };
+const MailApp = { sendEmail() { throw new Error('โหมดทดลองไม่ส่งอีเมล'); } };
+const ContentService = { MimeType: {}, createTextOutput: (text) => ({ text, setMimeType() { return this; } }) };
+const Utilities = {
+  getUuid: () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (Math.random() * 16) >> (c / 4)).toString(16)),
+  // ไม่ใช่การเข้ารหัสจริง ใช้แค่ให้โหมดทดลองทำงาน
+  computeHmacSha256Signature: (t, k) => { let h = 5381; for (const c of k + t) h = (h * 33 + c.charCodeAt(0)) >>> 0; return h; },
+  base64EncodeWebSafe: (h) => 'demo' + h.toString(36),
+  formatDate: (d) => new Date(d.getTime() + 7 * 3600000).toISOString().slice(0, 19).replace('T', ' '),
+};

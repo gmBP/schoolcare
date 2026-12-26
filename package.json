@@ -1,5 +1,5 @@
 {
   "name": "schoolcare",
   "private": true,
-  "scripts": { "test": "node --test test/*.test.js", "serve": "node test/serve.js" }
+  "scripts": { "test": "node --test test/*.test.js", "serve": "node test/serve.js", "demo": "node demo/build.js" }
 }

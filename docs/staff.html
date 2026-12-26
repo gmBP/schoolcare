@@ -14,8 +14,10 @@
   <nav hidden aria-label="เมนูหลัก"><button data-go="home">ภาพรวม</button><button data-go="buildings">อาคาร</button><button data-go="assets">ครุภัณฑ์</button><button data-go="settings">ตั้งค่า</button></nav>
   <div class="me"><a href="index.html" class="button" id="back">หน้าแรก</a><span id="who"></span><button id="signout" hidden>ออกจากระบบ</button></div></div></header>
 <div class="hero"><img src="img/banner.webp" alt=""><div><h1 id="heroTitle">เจ้าหน้าที่</h1><p id="heroText">เข้าใช้งานด้วยอีเมลโรงเรียนและรหัสผ่าน</p></div></div>
+<div id="demoBar" class="demo" hidden><b>โหมดทดลอง</b> ข้อมูลทั้งหมดเป็นข้อมูลสมมติ เก็บในเครื่องนี้เท่านั้น <button type="button" id="demoReset" class="link">ล้างข้อมูลทดลอง</button></div>
 <div id="msg" role="alert" hidden></div>
 <main>
+  <div id="demoLogin" class="card narrow" hidden><h2>ลองเข้าใช้งานในฐานะ</h2></div>
   <form id="ask" class="card narrow" hidden>
     <h2>เข้าส่วนเจ้าหน้าที่</h2>
     <label>อีเมลโรงเรียน<input name="email" type="email" required autocomplete="username"></label>
@@ -35,6 +37,7 @@
   <div id="view"></div>
 </main>
 <script src="config.js"></script>
+<script src="demo.js"></script>
 <script src="common.js"></script>
 <script src="staff.js"></script>
 </body>
