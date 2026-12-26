@@ -35,8 +35,8 @@ function seed() {
   }
   const who = { email: 'teacher@bp-school.ac.th', name: 'นางสาวตัวอย่าง ใจดี', position: 'ครู', department: 'ภาษาไทย', phone: '000 000 0000', buildingId, urgency: 'ปกติ' };
   const aircon = run('getRoomAssets', buildingId, '111')[0];
-  run('submitRepair', { ...who, kind: 'asset', room: '111', assets: [aircon.id], detail: 'เปิดแล้วไม่เย็น มีน้ำหยด', urgency: 'เร่งด่วน' });
-  const roof = run('submitRepair', { ...who, kind: 'building', room: '112', category: 'หลังคา', detail: 'ฝนตกแล้วน้ำรั่วจากฝ้า' }).no;
+  run('submitRepair', { ...who, kind: 'asset', room: '111', items: [{ id: aircon.id, symptom: 'เปิดแล้วไม่เย็น มีน้ำหยด' }], urgency: 'เร่งด่วน' });
+  const roof = run('submitRepair', { ...who, kind: 'building', room: '112', category: 'หลังคา', items: [{ name: 'ฝ้าเพดาน', point: 'กลางห้อง', symptom: 'ฝนตกแล้วน้ำรั่ว' }] }).no;
   const today = now_().slice(0, 10);
   [0, 1, 2, 3, 4].forEach((i) => run('signStep', token, roof, i, { result: 'yes', date: today }));
   run('saveDuty', token, { buildingId, fy: String(db.fy), email: 'keeper@bp-school.ac.th', basis: 'ได้รับมอบหมาย' });

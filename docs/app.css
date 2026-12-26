@@ -118,27 +118,36 @@ details summary{cursor:pointer;color:var(--od);margin-bottom:10px}
 .item{padding:12px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}
 .steps{padding-left:22px}.steps li{padding:4px 0}.steps li.yes{color:var(--ok)}.steps li.no{color:var(--bad)}.steps li.now b{color:var(--od)}
 .photos{display:flex;gap:8px;flex-wrap:wrap}.photos img{width:180px;max-width:100%;border-radius:12px}
+.pick{margin-bottom:6px}.pick label{margin:0}
+.row3{border-bottom:1px solid var(--line);margin-bottom:8px}
 .signer{align-items:end;border-bottom:1px solid var(--line);margin-bottom:10px;padding-bottom:10px}
-/* บันทึกข้อความ A4 */
+/* บันทึกข้อความ A4 ตามแบบที่ออกแบบ */
 .paper{overflow-x:auto}
-.sheet{width:794px;min-height:1122px;margin:0 auto 16px;background:#fff;color:#000;border:1px solid var(--line);padding:44px 60px 30px 84px;font:14.5px/1.5 Sarabun,"Noto Sans Thai",sans-serif}
-.sheet p{margin:0;overflow-wrap:anywhere}.sheet p.indent{text-indent:3.2em}
-.sheet hr{border:0;border-top:1px solid #000;margin:4px 0}
-.mh{display:grid;grid-template-columns:70px 1fr 70px;align-items:center}
-.mh img{width:58px}.mh h1{font:700 28px Sarabun,sans-serif;text-align:center;margin:0}.mh span{align-self:start;text-align:right}
-.sheet .two{display:grid;grid-template-columns:1fr 1fr}
-.sheet table{font-size:13.5px;margin:4px 0}.sheet th,.sheet td{border:1px solid #000;color:#000;padding:2px 6px}
-.sheet .sg{width:280px;text-align:center;line-height:1.55}
-.sheet .own{display:flex;justify-content:flex-end;margin-top:6px}
-.sheet .op{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:10px;margin-top:8px;border-top:1px solid #999;padding-top:6px}
-.sheet .box{display:inline-block;width:12px;height:12px;border:1.5px solid #000;margin:0 4px -1px 0}
+.sheet{width:794px;min-height:1123px;margin:0 auto 16px;background:#fff;color:#000;border:1px solid var(--line);padding:30px 56px 20px 76px;font:14px/1.55 Sarabun,"Noto Sans Thai",sans-serif;display:flex;flex-direction:column;gap:5px}
+.sheet p{margin:0}.sheet hr{width:100%;border:0;border-top:1px solid #000;margin:6px 0}
+.mh{display:grid;grid-template-columns:90px 1fr 90px;align-items:center}
+.mh img{width:58px;height:58px;object-fit:contain}.mh h1{font:700 27px Sarabun,sans-serif;text-align:center;margin:0}.mh b{align-self:start;text-align:right}
+.ln{display:flex;gap:6px;align-items:baseline}.ln.first{padding-left:48px}
+.ln .lb{white-space:nowrap}.ln .fill{flex:1 1 40px;min-width:0;border-bottom:1px dotted #000;padding:0 6px;overflow-wrap:anywhere}
+.sheet table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;line-height:1.4}
+.sheet th,.sheet td{border:1px solid #000;color:#000;padding:2px 6px;vertical-align:top;overflow-wrap:anywhere}
+.sheet th{text-align:center;font-weight:700}.sheet th:nth-child(1){width:7%}.sheet th:nth-child(2),.sheet th:nth-child(3){width:30%}.sheet td:first-child{text-align:center}
+.sheet .indent{padding-left:48px}
+.sheet .sg{text-align:center;line-height:1.45}
+.sheet .own{display:flex;justify-content:flex-end}.sheet .own .sg{width:300px}
+.opinions{display:grid;grid-template-columns:1fr 1fr;border:solid #000;border-width:1px 0 0 1px;margin-top:8px;font-size:13px}
+.cell{border:solid #000;border-width:0 1px 1px 0;padding:4px 8px;display:flex;flex-direction:column;gap:2px;break-inside:avoid;min-width:0;overflow-wrap:anywhere}
+.cell:last-child:nth-child(odd){grid-column:span 2}.cell .sg{margin-top:8px}
+.sheet .box{display:inline-block;width:11px;height:11px;border:1.3px solid #000;margin:0 4px 0 0;font-size:11px;line-height:10px;text-align:center}
+.foot{margin-top:auto;display:flex;justify-content:flex-end;gap:10px;align-items:center;font-size:12px;text-align:right}
+.qr{width:72px;height:72px;flex:none}.qr svg{display:block;width:100%;height:100%}
 #attach img{display:block;max-width:100%;max-height:300px;margin:10px auto}
 @media print{
   @page{size:A4;margin:0}
   header,nav,.hero,.demo,#msg,.noprint{display:none!important}
   body{background:#fff}main,body:has(nav) main{padding:0!important;max-width:none}
   .paper{overflow:visible}
-  .sheet{border:0;margin:0;width:210mm;min-height:296mm;break-after:page}
+  .sheet{border:0;margin:0;width:210mm;min-height:296mm;box-sizing:border-box;break-after:page}
   .sheet:last-child{break-after:auto}
 }
 @media screen and (max-width:600px){

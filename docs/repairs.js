@@ -22,17 +22,18 @@ VIEWS.repair = () => {
   const { repair: r, canEdit, canWork, history } = page.data;
   const open = OPEN.includes(r.status);
   const next = open ? r.steps.findIndex((s) => !s.result) : -1;
-  const facts = [['ประเภท', KIND[r.kind].label], ['สถานที่', place(r)], ['หมวดหรือชื่อของ', r.category], ['อาการ', r.detail], ['ความเร่งด่วน', r.urgency],
+  const facts = [['ประเภท', KIND[r.kind].label], ['สถานที่', place(r)], ['หมวดงาน', r.category], ['ความเร่งด่วน', r.urgency],
     ['ผู้แจ้ง', r.name + ' ' + r.position + ' ' + r.department], ['เบอร์ติดต่อ', r.phone], ['วิธีดำเนินการ', r.method], ['ประมาณการ (บาท)', r.estimate && Number(r.estimate).toLocaleString('th-TH')],
-    ['ความเห็นเจ้าหน้าที่', r.opinion], ['บันทึกการซ่อม', r.workNote], ['ค่าใช้จ่ายจริง (บาท)', r.cost && Number(r.cost).toLocaleString('th-TH')]];
+    ['สาเหตุ', r.opinion], ['บันทึกการซ่อม', r.workNote], ['ค่าใช้จ่ายจริง (บาท)', r.cost && Number(r.cost).toLocaleString('th-TH')]];
   const form = (action, html, button) => `<form data-action="${action}" data-no="${esc(r.no)}"><div class="fields">${html}</div><button class="primary">${button}</button></form>`;
   $('#view').innerHTML = `
     <div class="card"><div class="row"><div><h1>${esc(r.no)}</h1><p>${repairTag(r.status)}</p></div><div><button data-go="repairs">กลับไปรายการ</button> <button class="primary" data-memo>ดูและพิมพ์บันทึก ${KIND[r.kind].code}</button></div></div>
       <table><tbody>${facts.filter((f) => f[1]).map((f) => `<tr><th>${f[0]}</th><td>${esc(f[1])}</td></tr>`).join('')}</tbody></table>
-      ${r.assets.length ? `<h3>ครุภัณฑ์</h3><ul>${r.assets.map((a) => `<li><button class="link" data-asset="${esc(a.id)}">${esc(a.code)}</button> ${esc(a.name)}</li>`).join('')}</ul>` : ''}
+      ${table(['รายการ', r.kind === 'asset' ? 'เลขครุภัณฑ์' : 'จุดที่ชำรุด', 'อาการ / ความเสียหาย'], r.items.map((x) => `<tr><td>${esc(x.name)}</td>
+        <td>${x.id ? `<button class="link" data-asset="${esc(x.id)}">${esc(x.code)}</button>` : esc(x.point || 'ยังไม่มีในทะเบียน')}</td><td>${esc(x.symptom)}</td></tr>`))}
       <div id="photos" class="photos"></div></div>
     ${canEdit && open ? `<div class="card"><h2>ความเห็นเจ้าหน้าที่ (พิมพ์ในบันทึก)</h2>${form('planRepair', `
-        ${select('method', 'วิธีดำเนินการ', db.lists.methods, r.method, 'เลือก', 'required')}${input('estimate', 'ประมาณการค่าใช้จ่าย (บาท)', r.estimate, 'inputmode="decimal"')}${input('opinion', 'ความเห็นเพิ่มเติม', r.opinion)}`, 'บันทึกความเห็น')}</div>` : ''}
+        ${select('method', 'วิธีดำเนินการ', db.lists.methods, r.method, 'เลือก', 'required')}${input('estimate', 'ประมาณการค่าใช้จ่าย (บาท)', r.estimate, 'inputmode="decimal"')}${input('opinion', 'สาเหตุ', r.opinion)}`, 'บันทึกความเห็น')}</div>` : ''}
     <div class="card"><h2>ลำดับลงนาม</h2><ol class="steps">${r.steps.map((s, i) => `<li class="${s.result || (i === next ? 'now' : '')}"><b>${esc(s.role)}</b> ${esc(s.name)}
         <span class="mute">${s.result ? (s.result === 'yes' ? 'ลงนามแล้ว ' : 'ไม่อนุมัติ ') + esc(thaiDate(s.date)) + (s.note ? ' · ' + esc(s.note) : '') : i === next ? 'รอขั้นนี้' : ''}</span></li>`).join('')}</ol>
       ${canEdit && next >= 0 ? `<p class="mute">เมื่อได้บันทึกที่ลงนามจริงกลับมา ให้รายงานผลของขั้น "${esc(r.steps[next].role)}"</p>${form('signStep', `<input type="hidden" name="index" value="${next}">
@@ -57,46 +58,57 @@ async function loadPhotos(r) {
 
 const today = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
 
-/** บันทึกข้อความ A4 เว้นช่องลงนามไว้เซ็นจริง ขั้นที่บันทึกผลแล้วไม่ประทับลายเซ็น */
-function memoHtml(r) {
+/** บันทึกข้อความ A4 ตามแบบที่ออกแบบ: เว้นช่องลงนามไว้เซ็นจริง ไม่ประทับลายเซ็น */
+function memoHtml(r, stats) {
   const k = KIND[r.kind];
   const dots = (n) => '.'.repeat(n);
-  const b = buildingName(r.buildingId);
-  const roomName = (db.rooms.find((x) => x.buildingId === r.buildingId && x.number === r.room) || {}).name || '';
-  const where = esc(b + (r.room ? ' ห้อง ' + r.room + ' ' + roomName : ''));
-  const thing = r.kind === 'asset' ? 'ครุภัณฑ์' : 'อาคารสถานที่ (' + esc(r.category) + ')';
-  const sign = (s) => `<div class="sg"><div>ลงชื่อ${dots(44)}</div><div>(${s.name ? esc(s.name) : dots(40)})</div><div>${esc(s.title || s.role)}</div><div>${dots(8)}/${dots(14)}/${dots(10)}</div></div>`;
-  const box = (text) => `<span class="box"></span>${text}`;
+  const money = (n) => Number(n).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+  const asset = r.kind === 'asset';
+  const floor = (db.rooms.find((x) => x.buildingId === r.buildingId && x.number === r.room) || {}).floor;
+  const where = buildingName(r.buildingId) + (floor ? ' ชั้น ' + floor : '') + (r.room ? ' ห้อง ' + r.room : '');
+  const line = (label, value) => `<span class="lb">${label}</span><span class="fill">${esc(value)}</span>`;
+  const box = (on) => `<span class="box">${on ? '✓' : ''}</span>`;
+  const title = (s) => (s.title === 'ผู้อำนวยการโรงเรียน' ? 'ผู้อำนวยการโรงเรียนบางพลีราษฎร์บำรุง' : s.title || s.role);
+  const sign = (name, position) => `<div class="sg">ลงชื่อ ${dots(47)}<br>(${name ? esc(name) : dots(46)})<br>${esc(position)}</div>`;
   const steps = r.steps.slice(1);
-  const opinion = (s, i) => {
+  const cell = (s, i) => {
     const last = i === steps.length - 1;
-    const body = i === 0 ? `ได้ตรวจสอบแล้ว ${r.method ? (r.method === db.lists.methods[0] ? 'เห็นควรให้' : 'เห็นควร') + esc(r.method) : box('ช่างของโรงเรียนซ่อม') + ' ' + box('จัดซื้อวัสดุ') + ' ' + box('จ้างเหมา')}
-        ประมาณการค่าใช้จ่าย ${r.estimate ? Number(r.estimate).toLocaleString('th-TH') : dots(20)} บาท${r.opinion ? '<br>' + esc(r.opinion) : ''}`
-      : last ? `${box('อนุมัติ')} &nbsp; ${box('ไม่อนุมัติ')} เพราะ ${dots(40)}` : `${box('เห็นควรอนุมัติ')} &nbsp; ${box('ไม่เห็นควร')} เพราะ ${dots(34)}`;
-    return `<div class="op"><div><b>${last ? 'คำสั่งของ' : 'ความเห็นของ'}${esc(s.role)}</b><div>${body}</div></div>${sign(s)}</div>`;
+    const body = i === 0
+      ? `สาเหตุ ${r.opinion ? esc(r.opinion) : dots(74)}<br>${box(r.method === db.lists.methods[0])}ซ่อมเองได้ &nbsp;${box(r.method === db.lists.methods[1])}ซื้อวัสดุ/อะไหล่ &nbsp;${box(r.method === db.lists.methods[2])}จ้างช่างภายนอก<br>
+        ประมาณการ ${r.estimate ? money(r.estimate) : dots(32)} บาท<br>
+        ${asset ? `ซ่อมครั้งที่ ${stats.times} · ค่าซ่อมสะสม ${money(stats.cost)} บาท${stats.net ? `<br>มูลค่าสุทธิ ${money(stats.net)} บาท` : ''}` : `ซ่อมในปีงบนี้ ${stats.times} ครั้ง · ค่าใช้จ่ายสะสม ${money(stats.cost)} บาท`}`
+      : `${box()}${last ? 'อนุมัติ' : 'เห็นควรอนุมัติ'}<br>${box()}${last ? 'ไม่อนุมัติ' : 'ไม่ควรอนุมัติ'} เพราะ ${dots(22)}`;
+    return `<div class="cell"><b>${last ? 'ความเห็นชอบของ' : 'ความเห็น'}${esc(s.role)}</b><div>${body}</div>${sign(s.name, title(s))}</div>`;
   };
+  const rows = r.items.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(asset ? x.code : x.point)}</td><td>${esc(x.symptom)}</td></tr>`).join('');
+  const qr = qrcode(0, 'M');
+  qr.addData(new URL('staff.html#repair=' + encodeURIComponent(r.no), location.href).href);
+  qr.make();
   return `
     <div class="sheet">
-      <div class="mh"><img src="garuda.png" alt="ตราครุฑ"><h1>บันทึกข้อความ</h1><span>${k.code}</span></div>
-      <p><b>ส่วนราชการ</b> ${k.unit} ${k.group} โรงเรียนบางพลีราษฎร์บำรุง</p>
-      <div class="two"><p><b>ที่</b> ${esc(r.no)}</p><p><b>วันที่</b> ${esc(thaiDate(r.createdAt))}</p></div>
-      <p><b>เรื่อง</b> ขออนุญาตซ่อมแซม${r.kind === 'asset' ? 'ครุภัณฑ์' : 'อาคารสถานที่'}</p>
+      <div class="mh"><img src="garuda.png" alt="ตราครุฑ"><h1>บันทึกข้อความ</h1><b>${k.code}</b></div>
+      <div class="ln">${line('<b>ส่วนราชการ</b>', k.group + ' โรงเรียนบางพลีราษฎร์บำรุง')}</div>
+      <div class="ln">${line('<b>ที่</b>', r.no)}${line('<b>วันที่</b>', thaiDate(r.createdAt))}</div>
+      <div class="ln">${line('<b>เรื่อง</b>', 'ขออนุมัติซ่อมแซม' + k.label)}</div>
       <hr>
-      <p><b>เรียน</b> ผู้อำนวยการโรงเรียนบางพลีราษฎร์บำรุง</p>
-      ${r.files.length ? `<p><b>สิ่งที่ส่งมาด้วย</b> ภาพถ่ายความชำรุด จำนวน ${r.files.length} ภาพ</p>` : ''}
-      <p class="indent">ด้วยข้าพเจ้า ${esc(r.name)} ตำแหน่ง ${esc(r.position)} สังกัด ${esc(r.department)} พบว่า${thing}ที่ ${where} ชำรุด อาการ ${esc(r.detail)} จึงขออนุญาตซ่อมแซมเพื่อให้ใช้งานได้ตามปกติ${r.urgency === 'เร่งด่วน' ? ' เป็นกรณีเร่งด่วน' : ''}</p>
-      ${r.kind === 'asset' ? `<table><thead><tr><th>ที่</th><th>รายการ</th><th>เลขครุภัณฑ์</th></tr></thead><tbody>${(r.assets.length ? r.assets : [{ name: r.category, code: '' }]).map((a, i) => `<tr><td>${i + 1}</td><td>${esc(a.name)}</td><td>${esc(a.code)}</td></tr>`).join('')}</tbody></table>` : ''}
-      <p class="indent">จึงเรียนมาเพื่อโปรดพิจารณา</p>
-      <div class="own">${sign({ ...r.steps[0], title: 'ผู้แจ้งซ่อม' })}</div>
-      ${steps.map(opinion).join('')}
+      <div><b>เรียน</b> ผู้อำนวยการโรงเรียนบางพลีราษฎร์บำรุง</div>
+      ${r.files.length ? '<div><b>สิ่งที่ส่งมาด้วย</b> ภาพถ่ายความเสียหาย จำนวน 1 แผ่น</div>' : ''}
+      <div class="ln first">${line('ข้าพเจ้า', r.name)}${line('ตำแหน่ง', r.position)}</div>
+      <div class="ln">${line('สังกัด', r.department)}${line('ติดต่อ', r.phone)}</div>
+      <div class="ln">${line('มีความประสงค์แจ้งซ่อม ณ', where)}<span class="lb">ดังนี้</span></div>
+      <table><thead><tr><th>ที่</th><th>รายการ</th><th>${asset ? 'เลขครุภัณฑ์' : 'จุดที่ชำรุด'}</th><th>อาการ / ความเสียหาย</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="indent">จึงเรียนมาเพื่อโปรดพิจารณา</div>
+      <div class="own">${sign(r.name, 'ผู้แจ้งซ่อม')}</div>
+      <div class="opinions">${steps.map(cell).join('')}</div>
+      <div class="foot"><div>รหัสบันทึกข้อความ<br><b>${esc(r.no)}</b><br>เจ้าหน้าที่สแกนเพื่อเปิดงาน</div><div class="qr" role="img" aria-label="QR เปิดงาน ${esc(r.no)}">${qr.createSvgTag({ cellSize: 2, margin: 0, scalable: true })}</div></div>
     </div>
-    ${r.files.length ? '<div class="sheet"><p><b>สิ่งที่ส่งมาด้วย</b> ภาพถ่ายความชำรุด ' + esc(r.no) + '</p><div id="attach"></div></div>' : ''}`;
+    ${r.files.length ? '<div class="sheet"><p><b>สิ่งที่ส่งมาด้วย</b> ภาพถ่ายความเสียหาย ' + esc(r.no) + '</p><div id="attach"></div></div>' : ''}`;
 }
 
 VIEWS.memo = () => {
   const { repair: r, canEdit } = page.data;
   $('#view').innerHTML = `<div class="card row noprint"><button data-repair="${esc(r.no)}">กลับ</button><button class="primary" data-print>${canEdit ? 'พิมพ์เพื่อเสนอลงนาม' : 'พิมพ์'}</button></div>
-    <div class="paper">${memoHtml(r)}</div>`;
+    <div class="paper">${memoHtml(r, page.data.stats)}</div>`;
   if (!r.files.length) return;
   Promise.all(r.files.map((id) => call_('getRepairPhoto', r.no, id))).then((urls) => {
     if ($('#attach')) $('#attach').innerHTML = urls.map((u) => `<img src="${esc(u)}" alt="ภาพถ่ายความชำรุด">`).join('');

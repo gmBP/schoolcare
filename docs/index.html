@@ -36,10 +36,11 @@
       <label>อาคาร<select name="buildingId" required></select></label>
       <label>ห้อง<select name="room"></select></label>
     </div>
-    <div data-for="asset"><p class="label">ครุภัณฑ์ที่เสีย</p><div id="assets" class="checks"></div>
-      <label>ไม่มีในรายการ พิมพ์ชื่อครุภัณฑ์<input name="other" maxlength="100"></label></div>
     <label data-for="building">หมวดงาน<select name="category"></select></label>
-    <label>อาการที่พบ<textarea name="detail" rows="3" required maxlength="1000"></textarea></label>
+    <div data-for="asset"><p class="label">ครุภัณฑ์ที่เสีย (เลือกแล้วพิมพ์อาการ)</p><div id="assets" class="checks"></div>
+      <div class="fields"><label>ไม่มีในรายการ พิมพ์ชื่อครุภัณฑ์<input name="other" maxlength="100"></label>
+      <label>อาการ<input name="otherSymptom" maxlength="300"></label></div></div>
+    <div data-for="building"><div id="rows"></div><p><button type="button" id="addRow">เพิ่มรายการ</button></p></div>
     <label>ความเร่งด่วน<select name="urgency"><option>ปกติ</option><option>เร่งด่วน</option></select></label>
     <label>รูปถ่าย (ไม่เกิน 3 รูป)<input type="file" id="photos" accept="image/*" multiple></label>
     <h3>ข้อมูลผู้แจ้ง</h3>

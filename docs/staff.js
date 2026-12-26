@@ -54,6 +54,11 @@ async function start() {
   $('nav').hidden = $('#signout').hidden = false;
   $('#who').textContent = db.me.name;
   go({ name: 'home' });
+  const scanned = location.hash.match(/^#repair=(.+)$/); // มาจาก QR ท้ายบันทึกข้อความ
+  if (scanned) {
+    history.replaceState(null, '', location.pathname);
+    go({ name: 'repair', data: await call_('getRepair', decodeURIComponent(scanned[1])) });
+  }
   if (db.me.password === 'given') message('รหัสผ่านนี้ผู้ดูแลระบบตั้งให้ กรุณาเปลี่ยนที่เมนูตั้งค่า');
 }
 

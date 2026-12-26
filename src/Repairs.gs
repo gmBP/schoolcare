@@ -79,24 +79,27 @@ function submitRepair_(input) {
     kind: kind, email: email, status: REPAIR.NEW,
     name: text_(input.name, 'ชื่อ-สกุล', 100, true), position: text_(input.position, 'ตำแหน่ง', 100, true),
     department: text_(input.department, 'สังกัด', 100, true), phone: text_(input.phone, 'เบอร์ติดต่อ', 20, true),
-    detail: text_(input.detail, 'อาการที่พบ', 1000, true), urgency: oneOf_(input.urgency, URGENCY, 'ความเร่งด่วน'),
+    urgency: oneOf_(input.urgency, URGENCY, 'ความเร่งด่วน'),
   };
   const building = findBuilding_(input.buildingId);
   r.buildingId = building.id;
   r.room = text_(input.room, 'ห้อง', 30, kind === 'asset');
   if (r.room) findRoom_(building.id, r.room);
-  let chosen = [];
-  if (kind === 'asset') {
-    const ids = Array.isArray(input.assets) ? input.assets.map(String) : [];
-    chosen = getRoomAssets_(building.id, r.room).filter((a) => ids.indexOf(a.id) >= 0);
-    // ของที่ยังไม่มีในทะเบียนแจ้งได้ โดยเขียนชื่อเอง
-    r.category = text_(input.other, 'ชื่อครุภัณฑ์', 100);
-    if (!chosen.length && !r.category) throw userError_('กรุณาเลือกครุภัณฑ์ หรือพิมพ์ชื่อครุภัณฑ์ที่เสีย');
-    if (chosen.length > 20) throw userError_('เลือกครุภัณฑ์ได้ไม่เกิน 20 รายการต่อครั้ง');
-  } else {
-    r.category = oneOf_(input.category, CATEGORIES, 'หมวดงาน');
-  }
-  r.assets = JSON.stringify(chosen);
+  // รายการที่แจ้ง แยกอาการแต่ละรายการ ตรงกับตารางในบันทึกข้อความ
+  const sent = Array.isArray(input.items) ? input.items : [];
+  if (!sent.length || sent.length > 20) throw userError_('กรุณาระบุรายการที่เสีย 1 ถึง 20 รายการ');
+  const inRoom = kind === 'asset' ? getRoomAssets_(building.id, r.room) : [];
+  const items = sent.map((x) => {
+    const symptom = text_(x.symptom, 'อาการ', 300, true);
+    if (kind === 'building') return { name: text_(x.name, 'รายการ', 100, true), point: text_(x.point, 'จุดที่ชำรุด', 100, true), symptom: symptom };
+    if (!x.id) return { id: '', code: '', name: text_(x.name, 'ชื่อครุภัณฑ์', 100, true), symptom: symptom }; // ของที่ยังไม่มีในทะเบียน
+    const a = inRoom.find((v) => v.id === String(x.id));
+    if (!a) throw userError_('ไม่พบครุภัณฑ์ในห้องนี้');
+    return { id: a.id, code: a.code, name: a.name, symptom: symptom };
+  });
+  r.category = kind === 'building' ? oneOf_(input.category, CATEGORIES, 'หมวดงาน') : '';
+  r.items = JSON.stringify(items);
+  r.detail = items.map((x) => x.name + ' ' + x.symptom).join(', ');
   const photos = Array.isArray(input.photos) ? input.photos : [];
   if (photos.length > MAX_PHOTOS) throw userError_('แนบรูปได้ไม่เกิน ' + MAX_PHOTOS + ' รูป');
   const bytes = photos.map(photoBytes_);
@@ -104,9 +107,9 @@ function submitRepair_(input) {
   withLock_(() => {
     const all = read_('repairs');
     const today = now_().slice(0, 10);
-    const sent = all.filter((x) => x.createdAt.slice(0, 10) === today);
+    const todays = all.filter((x) => x.createdAt.slice(0, 10) === today);
     // ลิงก์เปิดสาธารณะ จำกัดจำนวนต่อวันกันการส่งรัว
-    if (sent.filter((x) => x.email === email).length >= DAILY_PER_EMAIL || sent.length >= DAILY_ALL) throw userError_('วันนี้มีการแจ้งครบจำนวนแล้ว กรุณาติดต่อเจ้าหน้าที่');
+    if (todays.filter((x) => x.email === email).length >= DAILY_PER_EMAIL || todays.length >= DAILY_ALL) throw userError_('วันนี้มีการแจ้งครบจำนวนแล้ว กรุณาติดต่อเจ้าหน้าที่');
     r.no = nextRepairNo_(kind, all);
     r.createdAt = r.updatedAt = now_();
     const folder = bytes.length && DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER_ID'));
@@ -114,7 +117,7 @@ function submitRepair_(input) {
     r.steps = JSON.stringify([{ role: 'ผู้แจ้ง', name: r.name, title: r.position }].concat(signers_(kind)));
     append_('repairs', r);
     log_(r.no, email, 'แจ้งซ่อม', r.detail);
-    chosen.forEach((a) => log_(a.id, email, 'แจ้งซ่อม', r.no + ' ' + r.detail));
+    items.filter((x) => x.id).forEach((x) => log_(x.id, email, 'แจ้งซ่อม', r.no + ' ' + x.symptom));
   });
   notify_(r, building.name);
   return { no: r.no };
@@ -146,7 +149,7 @@ function getMyRepairs_(value) {
 // ---------- เจ้าหน้าที่ ----------
 
 function repairView_(r) {
-  return Object.assign(clean_(r), { assets: json_(r.assets, []), files: json_(r.files, []), steps: json_(r.steps, []) });
+  return Object.assign(clean_(r), { items: json_(r.items, []), files: json_(r.files, []), steps: json_(r.steps, []) });
 }
 
 /** ผู้รับผิดชอบเห็นเฉพาะอาคารหรือห้องที่ได้รับมอบหมายและที่ตนแจ้ง คนอื่นในรายชื่อเห็นทั้งหมด */
@@ -169,7 +172,17 @@ const canWork_ = (me, kind) => canEdit_(me, KIND[kind].area) || (me.role === ROL
 function getRepair_(token, no) {
   const me = requireStaff_(token);
   const r = findRepair_(me, no);
-  return { repair: repairView_(r), canEdit: canEdit_(me, KIND[r.kind].area), canWork: canWork_(me, r.kind), history: read_('history').filter((h) => h.ref === r.no).map(clean_).reverse() };
+  return { repair: repairView_(r), stats: repairStats_(r), canEdit: canEdit_(me, KIND[r.kind].area), canWork: canWork_(me, r.kind), history: read_('history').filter((h) => h.ref === r.no).map(clean_).reverse() };
+}
+
+/** ตัวเลขประกอบความเห็นเจ้าหน้าที่ในบันทึก: ครั้งที่ซ่อม (รวมครั้งนี้) ค่าซ่อมสะสม และมูลค่าสุทธิ */
+function repairStats_(r) {
+  const ids = json_(r.items, []).map((x) => x.id).filter(Boolean);
+  const fy = r.no.split('/')[2];
+  const related = (x) => (r.kind === 'asset' ? json_(x.items, []).some((i) => ids.indexOf(i.id) >= 0) : x.buildingId === r.buildingId && x.no.split('/')[2] === fy);
+  const before = read_('repairs').filter((x) => x.row < r.row && x.kind === r.kind && x.status !== REPAIR.REJECTED && x.status !== REPAIR.CANCELLED && related(x));
+  const net = read_('assets').filter((a) => ids.indexOf(a.id) >= 0).map(netValue_).filter(Boolean);
+  return { times: before.length + 1, cost: before.reduce((sum, x) => sum + (Number(x.cost) || 0), 0), net: net.length ? net.reduce((sum, v) => sum + Number(v), 0).toFixed(2) : '' };
 }
 
 function getRepairPhoto_(token, no, id) {
@@ -201,7 +214,7 @@ function planRepair_(token, no, input) {
     if (!isOpen_(r)) throw userError_('รายการนี้ลงนามครบหรือปิดแล้ว แก้ไม่ได้');
     r.method = oneOf_(input.method, METHODS, 'วิธีดำเนินการ');
     r.estimate = number_(input.estimate, 'ประมาณการค่าใช้จ่าย');
-    r.opinion = text_(input.opinion, 'ความเห็น', 500);
+    r.opinion = text_(input.opinion, 'สาเหตุ', 300);
     return ['บันทึกความเห็น', r.method + (r.estimate ? ' ประมาณ ' + r.estimate + ' บาท' : '')];
   });
 }
@@ -256,7 +269,7 @@ function cancelRepair_(token, no, reason) {
 }
 
 function setAssetStatus_(r, who, status, action) {
-  const ids = json_(r.assets, []).map((a) => a.id);
+  const ids = json_(r.items, []).map((a) => a.id);
   read_('assets').filter((a) => ids.indexOf(a.id) >= 0 && a.status !== status && a.status !== 'จำหน่ายแล้ว').forEach((a) => {
     update_('assets', Object.assign(a, { status: status }));
     log_(a.id, who, action, r.no + ' สภาพ ' + status);

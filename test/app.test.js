@@ -147,7 +147,7 @@ const TEACHER = 'teacher@bp-school.ac.th';
 function reported(extra) {
   const x = ready();
   const [asset] = x.receive(x.token, { count: '1' });
-  const input = { email: TEACHER, name: 'ครู ทดสอบ', position: 'ครู', department: 'ภาษาไทย', phone: '0000000000', kind: 'asset', buildingId: x.buildingId, room: '111', assets: [asset.id], detail: 'ไม่เย็น', urgency: 'ปกติ', photos: [JPEG], ...extra };
+  const input = { email: TEACHER, name: 'ครู ทดสอบ', position: 'ครู', department: 'ภาษาไทย', phone: '0000000000', kind: 'asset', buildingId: x.buildingId, room: '111', items: [{ id: asset.id, symptom: 'ไม่เย็น' }], urgency: 'ปกติ', photos: [JPEG], ...extra };
   const { no } = x.app.run('submitRepair', input);
   return { ...x, asset, input, no };
 }
@@ -156,7 +156,7 @@ const signAll = (app, token, no) => [0, 1, 2, 3, 4].forEach((i) => app.run('sign
 test('แจ้งซ่อม: เลขที่แยกชนิด รูปเก็บใน Drive และข้อมูลสาธารณะไม่มีราคาหรือเบอร์โทร', () => {
   const { app, token, buildingId, no, input } = reported();
   assert.equal(no, 'อค.04-1/001/2570');
-  assert.equal(app.run('submitRepair', { ...input, kind: 'building', category: 'หลังคา', assets: [], photos: [] }).no, 'อค.05-1/001/2570');
+  assert.equal(app.run('submitRepair', { ...input, kind: 'building', category: 'หลังคา', items: [{ name: 'ฝ้า', point: 'กลางห้อง', symptom: 'รั่ว' }], photos: [] }).no, 'อค.05-1/001/2570');
   assert.equal(app.run('submitRepair', input).no, 'อค.04-1/002/2570');
   assert.deepEqual(Object.keys(app.run('getRoomAssets', buildingId, '111')[0]).sort(), ['code', 'id', 'name']);
   const mine = app.run('getMyRepairs', TEACHER);
@@ -170,7 +170,7 @@ test('แจ้งซ่อม: เลขที่แยกชนิด รู�
 
 test('ข้อมูลแจ้งซ่อมไม่ถูกต้องถูกปฏิเสธ และจำกัดจำนวนต่อวัน', () => {
   const { app, input } = reported();
-  for (const bad of [{ email: 'a@gmail.com' }, { room: '999' }, { assets: [], other: '' }, { detail: ' ' }, { photos: ['data:image/png;base64,AAAA'] }, { photos: [JPEG, JPEG, JPEG, JPEG] }]) {
+  for (const bad of [{ email: 'a@gmail.com' }, { room: '999' }, { items: [] }, { items: [{ name: 'พัดลม', symptom: ' ' }] }, { items: [{ id: 'none', symptom: 'x' }] }, { kind: 'building', category: 'หลังคา', items: [{ name: 'ฝ้า', symptom: 'รั่ว' }] }, { photos: ['data:image/png;base64,AAAA'] }, { photos: [JPEG, JPEG, JPEG, JPEG] }]) {
     assert.throws(() => app.run('submitRepair', { ...input, ...bad }), /กรุณา|ไม่|ได้/, JSON.stringify(bad));
   }
   for (let i = 0; i < 9; i++) app.run('submitRepair', input);
@@ -214,4 +214,13 @@ test('ตั้งลำดับลงนามได้ มีผลกับ�
   const next = app.run('submitRepair', input).no;
   assert.equal(app.run('getRepair', token, no).repair.steps.length, 5);
   assert.deepEqual(app.run('getRepair', token, next).repair.steps.map((s) => s.role), ['ผู้แจ้ง', 'หัวหน้างานพัสดุ', 'ผู้อำนวยการโรงเรียน']);
+});
+
+test('บันทึกข้อความมีครั้งที่ซ่อมและค่าซ่อมสะสมของครุภัณฑ์เดิม', () => {
+  const { app, token, no, input } = reported();
+  signAll(app, token, no);
+  app.run('workRepair', token, no, { done: 'yes', workNote: 'ซ่อม', cost: '900' });
+  const next = app.run('submitRepair', input).no;
+  const { stats } = app.run('getRepair', token, next);
+  assert.deepEqual([stats.times, stats.cost], [2, 900]);
 });
