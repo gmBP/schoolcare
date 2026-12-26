@@ -22,10 +22,13 @@
   <form id="user" class="card login" hidden>
     <img src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง">
     <h1>ยินดีต้อนรับ</h1>
-    <p>กรอกอีเมลโรงเรียนและชื่อเพื่อเข้าใช้งาน ครั้งต่อไประบบจะจำไว้ในเครื่องนี้</p>
+    <p>กรอกครั้งเดียว ระบบจะจำไว้ในเครื่องนี้ และใช้เป็นข้อมูลผู้แจ้งทุกครั้ง</p>
     <label>อีเมลโรงเรียน<input name="email" type="email" required pattern="[^@\s]+@bp-school\.ac\.th" title="ใช้อีเมล @bp-school.ac.th" placeholder="name@bp-school.ac.th" autocomplete="email"></label>
     <label>คำนำหน้า<select name="title" required><option value="">เลือกคำนำหน้า</option><option>นาย</option><option>นาง</option><option>นางสาว</option><option>ดร.</option><option>ผศ.</option></select></label>
     <div class="names"><label>ชื่อ<input name="first" required maxlength="60" autocomplete="given-name"></label><label>นามสกุล<input name="last" required maxlength="60" autocomplete="family-name"></label></div>
+    <label>ตำแหน่ง<input name="position" required maxlength="100" placeholder="ครู" autocomplete="organization-title"></label>
+    <label>สังกัด<input name="department" required maxlength="100" placeholder="กลุ่มสาระหรือกลุ่มงาน"></label>
+    <label>เบอร์ติดต่อ<input name="phone" type="tel" required maxlength="20" autocomplete="tel"></label>
     <button class="primary">เข้าใช้งาน</button>
     <p class="mute">ถ้าใช้เครื่องร่วมกับผู้อื่น ให้กด "เปลี่ยนผู้ใช้" เมื่อใช้เสร็จ</p>
   </form>
@@ -46,12 +49,8 @@
     <label>ความเร่งด่วน<select name="urgency"><option>ปกติ</option><option>เร่งด่วน</option></select></label>
     <label>รูปถ่าย (ไม่เกิน 3 รูป)<input type="file" id="photos" accept="image/*" multiple></label>
     </div></div><div class="col"><div class="card">
-    <h2>ข้อมูลผู้แจ้ง</h2>
-    <div class="fields">
-      <label>ตำแหน่ง<input name="position" required maxlength="100"></label>
-      <label>สังกัด<input name="department" required maxlength="100" placeholder="กลุ่มสาระหรือกลุ่มงาน"></label>
-      <label>เบอร์ติดต่อ<input name="phone" type="tel" required maxlength="20"></label>
-    </div>
+    <div class="row"><h2>ผู้แจ้ง</h2><button type="button" id="editMe">แก้ไข</button></div>
+    <p id="reporter"></p>
     <button class="primary block">ส่งคำแจ้งซ่อม</button>
     </div></div>
   </form>

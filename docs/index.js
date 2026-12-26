@@ -2,6 +2,9 @@
 const KEY = 'schoolcare-user';
 let user = store.get(KEY);
 let view = 'home';
+let editing = false; // กำลังแก้ข้อมูลผู้แจ้ง
+// ข้อมูลครบจึงใช้งานได้ คนที่เคยเข้าไว้ก่อนต้องเติมตำแหน่ง สังกัด และเบอร์
+const ready = () => !!(user && user.position && user.department && user.phone) && !editing;
 let places;
 let wanted; // ห้องหรือครุภัณฑ์ที่จะกรอกให้ในแบบแจ้งซ่อม
 const scanned = () => location.hash.match(/^#(asset|room)=(.+)$/); // มาจาก QR บนสติกเกอร์
@@ -19,20 +22,34 @@ function show(next) {
   view = next || view;
   if (view !== 'scan' && scanned()) history.replaceState(null, '', location.pathname);
   message('');
-  $('#user').hidden = !!user;
-  $('nav').hidden = $('#change').hidden = !user;
-  $('#staffLink').hidden = !!user;
-  showWho(user ? user.name : '', 'ผู้แจ้งซ่อม', 'tone-all');
-  $('.hero').hidden = !user || view !== 'home';
-  form.hidden = !user || view !== 'report';
-  $('#mine').hidden = !user || view === 'report' || view === 'scan';
-  $('#scan').hidden = !user || view !== 'scan';
+  const ok = ready();
+  if (!ok && user && $('#user').hidden) fillMe();
+  $('#user').hidden = ok;
+  $('nav').hidden = $('#change').hidden = !ok;
+  $('#staffLink').hidden = ok;
+  showWho(ok ? user.name : '', 'ผู้แจ้งซ่อม', 'tone-all');
+  $('.hero').hidden = !ok || view !== 'home';
+  form.hidden = !ok || view !== 'report';
+  $('#mine').hidden = !ok || view === 'report' || view === 'scan';
+  $('#scan').hidden = !ok || view !== 'scan';
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.go === view));
-  if (!user) return;
+  if (!ok) return;
+  showReporter();
   scrollTo(0, 0);
   if (view === 'report') busy(null, openForm);
   else if (view === 'scan') busy(null, loadScan);
   else busy(null, loadMine);
+}
+
+function showReporter() {
+  $('#reporter').innerHTML = `<b>${esc(user.name)}</b><br>${esc(user.position)} · ${esc(user.department)}<br><span class="mute">${esc(user.phone)} · ${esc(user.email)}</span>`;
+}
+
+/** เติมข้อมูลเดิมลงแบบเข้าใช้งาน */
+function fillMe() {
+  const [, title = '', first = '', last = ''] = String(user.name).match(/^(นางสาว|นาง|นาย|ดร\.|ผศ\.)?(\S*)\s*(.*)$/) || [];
+  const values = { title, first, last, ...user };
+  [...$('#user').elements].forEach((x) => { if (x.name) x.value = values[x.name] || ''; });
 }
 
 async function loadMine() {
@@ -91,7 +108,6 @@ async function openForm() {
   e.buildingId.innerHTML = option('', 'เลือกอาคาร') + places.buildings.map((b) => option(b.id, b.name)).join('');
   e.buildingId.value = chosen;
   e.category.innerHTML = places.categories.map((c) => option(c, c)).join('');
-  ['position', 'department', 'phone'].forEach((k) => { if (!e[k].value) e[k].value = user[k] || ''; });
   fillRooms();
   await applyWanted();
 }
@@ -161,9 +177,8 @@ form.onsubmit = (event) => {
     const f = readForm(form);
     const files = [...$('#photos').files];
     if (files.length > 3) throw new Error('แนบรูปได้ไม่เกิน 3 รูป');
-    const res = await call('submitRepair', { ...f, email: user.email, name: user.name, items: items(), photos: await Promise.all(files.map(shrink)) });
-    user = { ...user, position: f.position, department: f.department, phone: f.phone };
-    store.set(KEY, user);
+    const { email, name, position, department, phone } = user;
+    const res = await call('submitRepair', { ...f, email, name, position, department, phone, items: items(), photos: await Promise.all(files.map(shrink)) });
     form.reset();
     $('#rows').innerHTML = '';
     addRow();
@@ -176,16 +191,19 @@ document.addEventListener('click', (e) => {
   const r = e.target.closest('[data-report]');
   if (r) { wanted = JSON.parse(r.dataset.report); form.reset(); return show('report'); }
   const b = e.target.closest('[data-go]');
-  if (b) show(b.dataset.go);
+  if (b) { editing = false; show(b.dataset.go); }
 });
 $('#user').onsubmit = (e) => {
   e.preventDefault();
   const f = readForm(e.target);
-  user = { email: f.email.toLowerCase(), name: f.title + f.first + ' ' + f.last };
+  user = { ...f, email: f.email.toLowerCase(), name: f.title + f.first + ' ' + f.last };
   store.set(KEY, user);
+  // แก้จากแบบแจ้งซ่อม: กลับไปต่อโดยไม่ล้างสิ่งที่กรอกไว้
+  if (editing) { editing = false; form.hidden = false; $('#user').hidden = true; $('nav').hidden = $('#change').hidden = false; $('#staffLink').hidden = true; showWho(user.name, 'ผู้แจ้งซ่อม', 'tone-all'); showReporter(); return scrollTo(0, 0); }
   show(scanned() ? 'scan' : 'home');
 };
-$('#change').onclick = () => { user = null; store.set(KEY, null); $('#user').reset(); form.reset(); $('#rows').innerHTML = ''; addRow(); $('#list').innerHTML = ''; show('home'); };
+$('#editMe').onclick = () => { editing = true; fillMe(); $('#user').hidden = false; form.hidden = true; scrollTo(0, 0); };
+$('#change').onclick = () => { editing = false; user = null; store.set(KEY, null); $('#user').reset(); form.reset(); $('#rows').innerHTML = ''; addRow(); $('#list').innerHTML = ''; show('home'); };
 addEventListener('hashchange', () => { if (scanned()) show('scan'); });
 addRow();
 show(scanned() ? 'scan' : 'home');
