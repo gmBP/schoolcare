@@ -58,7 +58,7 @@ function showReporter() {
 function fillMe() {
   const [, title = '', first = '', last = ''] = String(user.name).match(/^(นางสาว|นาง|นาย|ดร\.|ผศ\.)?(\S*)\s*(.*)$/) || [];
   const values = { title, first, last, ...user };
-  [...$('#user').elements].forEach((x) => { if (x.name) x.value = values[x.name] || ''; });
+  fillForm($('#user'), values);
 }
 
 async function loadMine() {
@@ -69,7 +69,7 @@ async function loadMine() {
 }
 
 const assetStatus = (s) => `<span class="tag${s === 'ปกติ' ? '' : ' bad'}">${esc(s)}</span>`;
-const reportButton = (label, to, primary) => `<button type="button"${primary ? ' class="primary block"' : ''} data-report="${esc(JSON.stringify(to))}">${esc(label)}</button>`;
+const reportButton = (label, to, primary) => `<button type="button" class="primary${primary ? ' block' : ''}" data-report="${esc(JSON.stringify(to))}">${esc(label)}</button>`;
 
 /** ครุภัณฑ์หรือห้องตาม QR ที่สแกน */
 async function loadScan() {
@@ -235,6 +235,7 @@ function save(next) {
   show(scanned() ? 'scan' : 'home');
 }
 
+$('#picks').innerHTML = pickField('position', 'ตำแหน่ง', '', true) + pickField('department', 'สังกัด', '', true);
 $('#user').onsubmit = (e) => {
   e.preventDefault();
   const f = readForm(e.target);
@@ -254,7 +255,7 @@ $('#code').onsubmit = (e) => {
   });
 };
 $('#resend').onclick = (e) => busy(e.target, async () => { await sendCode(pending.user); message('ส่งรหัสใหม่แล้ว'); });
-$('#wrong').onclick = () => { const back = pending.user; setPending(null); message(''); $('#code').hidden = true; $('#user').hidden = false; [...$('#user').elements].forEach((x) => { if (x.name) x.value = back[x.name] || ''; }); };
+$('#wrong').onclick = () => { const back = pending.user; setPending(null); message(''); $('#code').hidden = true; $('#user').hidden = false; fillForm($('#user'), back); };
 $('#editMe').onclick = () => { editing = true; fillMe(); $('#user').hidden = false; form.hidden = true; scrollTo(0, 0); };
 $('#change').onclick = () => { editing = false; setPending(null); user = null; store.set(KEY, null); $('#user').reset(); form.reset(); $('#rows').innerHTML = ''; addRow(); $('#list').innerHTML = ''; show('home'); };
 addEventListener('hashchange', () => { if (scanned()) show('scan'); });

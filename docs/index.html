@@ -26,8 +26,7 @@
     <label>อีเมลโรงเรียน<input name="email" type="email" required pattern="[^@\s]+@bp-school\.ac\.th" title="ใช้อีเมล @bp-school.ac.th" placeholder="name@bp-school.ac.th" autocomplete="email"></label>
     <label>คำนำหน้า<select name="title" required><option value="">เลือกคำนำหน้า</option><option>นาย</option><option>นาง</option><option>นางสาว</option><option>ดร.</option><option>ผศ.</option></select></label>
     <div class="names"><label>ชื่อ<input name="first" required maxlength="60" autocomplete="given-name"></label><label>นามสกุล<input name="last" required maxlength="60" autocomplete="family-name"></label></div>
-    <label>ตำแหน่ง<input name="position" required maxlength="100" placeholder="ครู" autocomplete="organization-title"></label>
-    <label>สังกัด<input name="department" required maxlength="100" placeholder="กลุ่มสาระหรือกลุ่มงาน"></label>
+    <div id="picks"></div>
     <label>เบอร์ติดต่อ<input name="phone" type="tel" required maxlength="20" autocomplete="tel"></label>
     <button class="primary">เข้าใช้งาน</button>
     <p class="mute">ครั้งแรกระบบส่งรหัสยืนยันไปที่อีเมลโรงเรียนของท่าน</p>

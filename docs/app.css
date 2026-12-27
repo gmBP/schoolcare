@@ -196,6 +196,29 @@ details summary{cursor:pointer;color:var(--od);margin-bottom:10px}
 .notice{background:#fff4e0;border:1px solid #f5c26b;color:#7a4600;border-radius:12px;padding:12px 14px;text-align:center}
 .notice b{display:block;font-size:1.05rem}
 a.button.block{display:flex;align-items:center;justify-content:center;text-decoration:none}
+/* เส้นเวลาลำดับการดำเนินการ */
+.flow{list-style:none;margin:0 0 12px;padding:0}
+.flow li{position:relative;padding:0 0 12px 42px}
+.flow li::before{content:"";position:absolute;left:13px;top:30px;bottom:2px;width:2px;background:#e5e7eb}
+.flow li:last-child::before{display:none}
+.flow li.done::before{background:var(--ok)}
+.flow li>i{position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:2px solid #d1d5db;background:#fff;color:var(--mute);font-style:normal;font-size:14px;font-weight:600}
+.flow li.done>i{background:var(--ok);border-color:var(--ok);color:#fff}
+.flow li.no>i{background:var(--bad);border-color:var(--bad);color:#fff}
+.flow li.now>i{border-color:var(--o);color:var(--od);box-shadow:0 0 0 4px #f9731633}
+.flow li>details>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;margin:0;color:var(--c);list-style:none;min-height:28px}
+.flow li>details>summary::-webkit-details-marker{display:none}
+.flow li>details>summary::after{content:"▾";grid-area:1/2/3/3;align-self:center;color:var(--mute)}
+.flow li>details[open]>summary::after{content:"▴"}
+.flow summary b,.flow summary span{grid-column:1}
+.flow summary span{font-size:.9em;color:var(--mute)}
+.flow li.done>details>summary span{color:var(--ok)}
+.flow li.no>details>summary span{color:var(--bad)}
+.flow li.now>details>summary span{color:var(--od);font-weight:600}
+.flow .body{padding:8px 0 4px}
+.flow h3{font-size:1em;margin:10px 0 6px}
+.flow dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:0 0 8px}
+.flow dt{color:var(--mute)}.flow dd{margin:0}
 /* คอลัมน์ตามต้นแบบ */
 .cols{display:grid;gap:0 16px;align-items:start;grid-template-columns:repeat(3,minmax(0,1fr))}
 .cols.c2{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.cols.half{grid-template-columns:repeat(2,minmax(0,1fr))}

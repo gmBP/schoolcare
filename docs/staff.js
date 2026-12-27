@@ -294,13 +294,13 @@ const VIEWS = {
     const account = canSetUp() ? '' : `<div class="card"><h2>บัญชีของฉัน</h2><table><tbody>${[['ชื่อ', db.me.name], ['ตำแหน่งในระบบ', db.me.role], ['สายงาน', db.me.area], ['ที่ได้รับมอบหมาย', myDuties().join(', ') || '-'], ['อีเมล', db.me.email]]
       .map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div>`;
     const password = `
-      <div class="card"${demo ? ' hidden' : ''}><h2>รหัสผ่านของฉัน</h2><form data-password><div class="fields">
+      <div class="card"${demo ? ' hidden' : ''}><div class="row"><h2>รหัสผ่านของฉัน</h2><button class="primary" data-pw>แก้ไข</button></div><form data-password hidden><div class="fields">
         ${input('current', 'รหัสผ่านเดิม', '', 'type="password" required autocomplete="current-password"')}
         ${input('password', 'รหัสผ่านใหม่', '', 'type="password" required autocomplete="new-password"')}
-        ${input('confirm', 'รหัสผ่านใหม่อีกครั้ง', '', 'type="password" required autocomplete="new-password"')}</div><button class="primary">เปลี่ยนรหัสผ่าน</button></form></div>`;
+        ${input('confirm', 'รหัสผ่านใหม่อีกครั้ง', '', 'type="password" required autocomplete="new-password"')}</div><button class="primary">เปลี่ยนรหัสผ่าน</button> <button type="button" data-pwcancel>ยกเลิก</button></form></div>`;
     $('#view').innerHTML = `
       ${db.staff ? `<div class="card"><h2>ผู้ใช้และสิทธิ์</h2>
-        ${table(['ชื่อ', 'อีเมล', 'ระดับ', 'สายงาน', ''], db.staff.map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.email)}</td><td>${esc(s.role)}</td><td>${esc(s.area)}</td><td><button class="link" data-staff="${esc(s.email)}">แก้ไข</button> <button class="link danger" data-remove="${esc(s.email)}">ลบ</button></td></tr>`))}
+        ${table(['ชื่อ', 'อีเมล', 'ระดับ', 'สายงาน', ''], db.staff.map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.email)}</td><td>${esc(s.role)}</td><td>${esc(s.area)}</td><td><button class="link" data-staff="${esc(s.email)}">แก้ไข</button></td></tr>`))}
         <div id="form"></div><p><button data-staff="">เพิ่มผู้ใช้</button></p></div>` : ''}
       ${cols(canSetUp() ? (demo ? 'half' : 'c3') : 'half', ...[account, demo ? '' : password, ...signerCards()].filter(Boolean))}`;
   },
@@ -334,9 +334,10 @@ function roomForm(id) {
 function staffForm(email) {
   const s = db.staff.find((x) => x.email.toLowerCase() === email.toLowerCase()) || {};
   showForm(`<form data-action="saveStaff"><h3>${s.email ? 'แก้ไขผู้ใช้' : 'เพิ่มผู้ใช้'}</h3><div class="fields">
-    ${input('email', 'อีเมลโรงเรียน', s.email, 'type="email" required' + (s.email ? ' readonly' : ''))}${input('name', 'ชื่อ-สกุล', s.name, 'required')}${input('position', 'ตำแหน่ง', s.position)}
+    ${input('email', 'อีเมลโรงเรียน', s.email, 'type="email" required' + (s.email ? ' readonly' : ''))}${input('name', 'ชื่อ-สกุล', s.name, 'required')}${pickField('position', 'ตำแหน่ง', s.position)}
     ${select('role', 'ระดับ', db.lists.roles, s.role, 'เลือก', 'required')}${select('area', 'สายงาน', db.lists.areas, s.area, 'เลือก', 'required')}
-    </div><button class="primary">บันทึก</button></form>`);
+    </div><button class="primary">บันทึก</button> <button type="button" data-closeform>ยกเลิก</button>
+    ${s.email ? `<p><button type="button" class="link danger" data-remove="${esc(s.email)}">ลบผู้ใช้นี้</button></p>` : ''}</form>`);
 }
 
 // ---------- การกดและการส่งแบบฟอร์ม ----------
@@ -356,6 +357,14 @@ document.addEventListener('click', (e) => {
   if (d.edit === 'building') return buildingForm();
   if (d.edit === 'room') return roomForm(d.id);
   if (d.staff !== undefined) return staffForm(d.staff);
+  if ('pw' in d || 'pwcancel' in d) {
+    const card = b.closest('.card');
+    card.querySelector('form').reset();
+    card.querySelector('form').hidden = 'pwcancel' in d;
+    card.querySelector('[data-pw]').hidden = 'pw' in d;
+    return;
+  }
+  if ('closeform' in d) { $('#form').innerHTML = ''; return; }
   const remove = d.unduty ? ['removeDuty', d.unduty] : d.remove ? ['removeStaff', d.remove] : null;
   if (!remove) return;
   if (!d.armed) { d.armed = '1'; b.textContent = 'กดอีกครั้งเพื่อยืนยัน'; return; }
@@ -379,7 +388,7 @@ document.addEventListener('submit', (e) => {
     return busy(e.submitter, async () => {
       const res = await call_('staffChangePassword', await passwordKey(db.me.email, f.current), await passwordKey(db.me.email, f.password), !!session.remember);
       setSession({ ...res, remember: session.remember });
-      form.reset();
+      go(page);
       message('เปลี่ยนรหัสผ่านแล้ว');
     });
   }

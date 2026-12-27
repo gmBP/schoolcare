@@ -1076,7 +1076,7 @@ function seed() {
   for (const [kind, roles] of Object.entries(DEFAULT_STEPS)) {
     run('saveSigners', token, kind, roles.map((role, i) => ({ role, title: role, name: ['นางสมมติ ตรวจสอบ', 'นายสมมติ หัวหน้า', 'นางสมมติ รองฯ', 'นายสมมติ ผู้อำนวยการ'][i] })));
   }
-  const who = { email: 'teacher@bp-school.ac.th', name: 'นางสาวตัวอย่าง ใจดี', position: 'ครู', department: 'ภาษาไทย', phone: '000 000 0000', buildingId, urgency: 'ปกติ' };
+  const who = { email: 'teacher@bp-school.ac.th', name: 'นางสาวตัวอย่าง ใจดี', position: 'ครู', department: 'กลุ่มสาระการเรียนรู้ภาษาไทย', phone: '000 000 0000', buildingId, urgency: 'ปกติ' };
   const teacher = newUserSession_(who.email).token;
   const aircon = run('getRoomAssets', buildingId, '111')[0];
   run('submitRepair', teacher, { ...who, kind: 'asset', room: '111', items: [{ id: aircon.id, symptom: 'เปิดแล้วไม่เย็น มีน้ำหยด' }], urgency: 'เร่งด่วน' });

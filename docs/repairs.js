@@ -25,29 +25,62 @@ VIEWS.repairs = () => {
     <div class="card">${repairRows(list)}</div>`;
 };
 
+/** หนึ่งขั้นบนเส้นเวลา กดหัวข้อเพื่อย่อหรือขยาย */
+const flowStep = (state, mark, expanded, title, status, body) => `<li class="${state}"><i aria-hidden="true">${{ done: '✓', no: '✕' }[state] || mark}</i>
+  <details${expanded ? ' open' : ''}><summary><b>${esc(title)}</b><span>${esc(status)}</span></summary><div class="body">${body}</div></details></li>`;
+const factList = (list) => {
+  const shown = list.filter((f) => f[1]);
+  return shown.length ? `<dl>${shown.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '';
+};
+
+/** ลำดับลงนามทุกขั้น ตามด้วยงานช่าง ความเห็นและการบันทึกผลอยู่ในขั้นของตัวเอง */
+function flow({ repair: r, canEdit, canWork }, form) {
+  const open = OPEN.includes(r.status);
+  const next = open ? r.steps.findIndex((s) => !s.result) : -1;
+  const last = r.steps.filter((s) => s.result).length - 1;
+  const canUndo = canEdit && !['กำลังซ่อม', 'ซ่อมเสร็จ', 'ยกเลิก'].includes(r.status);
+  const baht = (n) => n && Number(n).toLocaleString('th-TH') + ' บาท';
+
+  const signing = r.steps.map((s, i) => {
+    // ความเห็นเจ้าหน้าที่อยู่ในขั้นถัดจากผู้แจ้ง ต้องกรอกก่อนพิมพ์บันทึก จึงเปิดไว้จนกว่าจะกรอก
+    const officer = i === 1;
+    const missing = officer && canEdit && open && !r.method;
+    const state = s.result ? (s.result === 'yes' ? 'done' : 'no') : i === next ? 'now' : 'todo';
+    const status = (s.result ? (s.result === 'yes' ? 'ลงนามแล้ว ' : 'ไม่อนุมัติ ') + thaiDate(s.date) : i === next ? 'รอขั้นนี้' : open ? 'รอขั้นก่อนหน้า' : 'ไม่ได้ดำเนินการ') + (missing ? ' · ยังไม่กรอกความเห็น' : '');
+    const plan = () => form('planRepair', `${select('method', 'วิธีดำเนินการ', db.lists.methods, r.method, 'เลือก', 'required')}${input('estimate', 'ประมาณการค่าใช้จ่าย (บาท)', r.estimate, 'inputmode="decimal"')}${input('opinion', 'สาเหตุ', r.opinion)}`, 'บันทึกความเห็น');
+    const body = [
+      factList([['ผู้ลงนาม', s.name], ['ตำแหน่ง', s.title !== s.role && s.title], ['ความเห็น', s.note], ['บันทึกผลโดย', s.by && personName(s.by)]]),
+      officer ? factList([['วิธีดำเนินการ', r.method], ['ประมาณการ', baht(r.estimate)], ['สาเหตุ', r.opinion]]) : '',
+      officer && canEdit && open ? (r.method ? `<details><summary>แก้ไขความเห็นเจ้าหน้าที่</summary>${plan()}</details>` : `<h3>ความเห็นเจ้าหน้าที่ (พิมพ์ในบันทึก)</h3>${plan()}`) : '',
+      i === next && canEdit ? `<h3>บันทึกผลจากกระดาษที่ลงนามแล้ว</h3>${form('signStep', `<input type="hidden" name="index" value="${i}">
+        ${select('result', 'ผล', [['yes', i === r.steps.length - 1 ? 'อนุมัติ' : 'ลงนาม / เห็นชอบ'], ['no', 'ไม่อนุมัติ']], 'yes')}${input('date', 'วันที่ลงนามบนกระดาษ', today(), 'type="date" required')}${input('note', 'ความเห็นของผู้ลงนาม (จำเป็นเมื่อไม่อนุมัติ)', '')}`, 'บันทึกผล')}` : '',
+      i === last && canUndo ? '<p><button class="link danger" data-undo>ยกเลิกผลขั้นนี้ (กดผิด)</button></p>' : '',
+    ].join('');
+    return flowStep(state, i + 1, i === next || (missing && i !== next), s.role, status, body || '<p class="mute">ยังไม่มีข้อมูล</p>');
+  });
+
+  const working = ['อนุมัติแล้ว', 'กำลังซ่อม'].includes(r.status);
+  const done = r.status === 'ซ่อมเสร็จ';
+  const work = flowStep(done ? 'done' : working ? 'now' : 'todo', r.steps.length + 1, working, 'ดำเนินการซ่อม',
+    done ? 'ซ่อมเสร็จ ' + thaiDate(r.doneAt) : working ? r.status : open ? 'รออนุมัติ' : 'ไม่ได้ดำเนินการ',
+    factList([['บันทึกการซ่อม', r.workNote], ['ค่าใช้จ่ายจริง', baht(r.cost)]]) + (canWork && working ? form('workRepair', `
+      ${select('done', 'สถานะงาน', [['no', 'กำลังซ่อม'], ['yes', 'ซ่อมเสร็จ']], 'no')}${input('workNote', 'บันทึกการซ่อม', r.workNote)}${input('cost', 'ค่าใช้จ่ายจริง (บาท)', r.cost, 'inputmode="decimal"')}`, 'บันทึกงาน') : '<p class="mute">บันทึกได้หลังอนุมัติแล้ว</p>'.repeat(working || done ? 0 : 1)));
+  return signing.join('') + work;
+}
+
 VIEWS.repair = () => {
   const { repair: r, canEdit, canWork, history } = page.data;
   const open = OPEN.includes(r.status);
-  const next = open ? r.steps.findIndex((s) => !s.result) : -1;
   const facts = [['ประเภท', KIND[r.kind].label], ['สถานที่', place(r)], ['หมวดงาน', r.category], ['ความเร่งด่วน', r.urgency],
-    ['ผู้แจ้ง', r.name + ' ' + r.position + ' ' + r.department], ['เบอร์ติดต่อ', r.phone], ['วิธีดำเนินการ', r.method], ['ประมาณการ (บาท)', r.estimate && Number(r.estimate).toLocaleString('th-TH')],
-    ['สาเหตุ', r.opinion], ['บันทึกการซ่อม', r.workNote], ['ค่าใช้จ่ายจริง (บาท)', r.cost && Number(r.cost).toLocaleString('th-TH')]];
+    ['ผู้แจ้ง', r.name + ' ' + r.position + ' ' + r.department], ['เบอร์ติดต่อ', r.phone]];
   const form = (action, html, button) => `<form data-action="${action}" data-no="${esc(r.no)}"><div class="fields">${html}</div><button class="primary">${button}</button></form>`;
   $('#view').innerHTML = `
     <div class="card row"><div><h1>${esc(r.no)}</h1><p>${repairTag(r.status)}</p></div><div><button data-go="repairs">กลับไปรายการ</button> <button class="primary" data-memo>ดูและพิมพ์บันทึก ${KIND[r.kind].code}</button></div></div>
     ${cols('c3', `<div class="card"><h2>ข้อมูลที่แจ้ง</h2><table><tbody>${facts.filter((f) => f[1]).map((f) => `<tr><th>${f[0]}</th><td>${esc(f[1])}</td></tr>`).join('')}</tbody></table>
       ${table(['รายการ', 'อาการ / ความเสียหาย'], r.items.map((x) => `<tr><td>${esc(x.name)}<br>${x.id ? `<button class="link" data-asset="${esc(x.id)}">${esc(x.code)}</button>` : `<span class="mute">${esc(x.point || 'ยังไม่มีในทะเบียน')}</span>`}</td><td>${esc(x.symptom)}</td></tr>`))}
       <div id="photos" class="photos"></div></div>`, `
-    ${canEdit && open ? `<div class="card"><h2>ความเห็นเจ้าหน้าที่ (พิมพ์ในบันทึก)</h2>${form('planRepair', `
-        ${select('method', 'วิธีดำเนินการ', db.lists.methods, r.method, 'เลือก', 'required')}${input('estimate', 'ประมาณการค่าใช้จ่าย (บาท)', r.estimate, 'inputmode="decimal"')}${input('opinion', 'สาเหตุ', r.opinion)}`, 'บันทึกความเห็น')}</div>` : ''}
-    <div class="card"><h2>ลำดับลงนาม</h2><ol class="steps">${r.steps.map((s, i) => `<li class="${s.result || (i === next ? 'now' : '')}"><b>${esc(s.role)}</b> ${esc(s.name)}
-        <span class="mute">${s.result ? (s.result === 'yes' ? 'ลงนามแล้ว ' : 'ไม่อนุมัติ ') + esc(thaiDate(s.date)) + (s.note ? ' · ' + esc(s.note) : '') : i === next ? 'รอขั้นนี้' : ''}</span></li>`).join('')}</ol>
-      ${canEdit && next >= 0 ? `<p class="mute">เมื่อได้บันทึกที่ลงนามจริงกลับมา ให้รายงานผลของขั้น "${esc(r.steps[next].role)}"</p>${form('signStep', `<input type="hidden" name="index" value="${next}">
-        ${select('result', 'ผล', [['yes', next === r.steps.length - 1 ? 'อนุมัติ' : 'ลงนาม / เห็นชอบ'], ['no', 'ไม่อนุมัติ']], 'yes')}${input('date', 'วันที่ลงนามบนกระดาษ', today(), 'type="date" required')}${input('note', 'หมายเหตุ (จำเป็นเมื่อไม่อนุมัติ)', '')}`, 'บันทึกผล')}` : ''}
-      ${canEdit && r.steps.some((s) => s.result) && !['กำลังซ่อม', 'ซ่อมเสร็จ', 'ยกเลิก'].includes(r.status) ? '<p><button class="link danger" data-undo>ยกเลิกผลขั้นล่าสุด (กดผิด)</button></p>' : ''}
-      ${canEdit && open ? `<details><summary>ยกเลิกคำแจ้งนี้</summary>${form('cancelRepair', input('reason', 'เหตุผล', '', 'required'), 'ยกเลิกคำแจ้ง')}</details>` : ''}</div>
-    ${canWork && ['อนุมัติแล้ว', 'กำลังซ่อม'].includes(r.status) ? `<div class="card"><h2>บันทึกงานช่าง</h2>${form('workRepair', `
-        ${select('done', 'สถานะงาน', [['no', 'กำลังซ่อม'], ['yes', 'ซ่อมเสร็จ']], 'no')}${input('workNote', 'บันทึกการซ่อม', r.workNote)}${input('cost', 'ค่าใช้จ่ายจริง (บาท)', r.cost, 'inputmode="decimal"')}`, 'บันทึกงาน')}</div>` : ''}`, `
+    <div class="card"><h2>ลำดับการดำเนินการ</h2><ol class="flow">${flow(page.data, form)}</ol>
+      ${canEdit && open ? `<details><summary>ยกเลิกคำแจ้งนี้</summary>${form('cancelRepair', input('reason', 'เหตุผล', '', 'required'), 'ยกเลิกคำแจ้ง')}</details>` : ''}</div>`, `
     <div class="card"><h2>ประวัติ</h2>${timeline(history)}</div>`)}`;
   loadPhotos(r);
 };
@@ -127,8 +160,15 @@ VIEWS.memo = () => {
 
 const signerRow = (s) => `<div class="signer fields">${input('role', 'ขั้น', s.role, 'required')}${input('name', 'ชื่อ-สกุลที่พิมพ์ใต้ลายเซ็น', s.name)}${input('title', 'ตำแหน่ง', s.title)}
   <div><button type="button" data-up>เลื่อนขึ้น</button> <button type="button" class="danger" data-drop>เอาออก</button></div></div>`;
-const signerCards = () => Object.keys(KIND).filter((kind) => db.me.manageSigners[kind]).map((kind) => `<div class="card"><h2>ลำดับลงนาม ${KIND[kind].code} ${KIND[kind].label}</h2>
-  <p class="mute">ผู้แจ้งเป็นขั้นแรกเสมอ การแก้มีผลกับคำแจ้งใหม่</p><form data-signers="${kind}"><div>${db.signers[kind].map(signerRow).join('')}</div><p><button type="button" data-addstep>เพิ่มขั้น</button></p><button class="primary">บันทึกลำดับ</button></form></div>`);
+/** ปกติแสดงอย่างเดียว ต้องกดแก้ไขก่อนจึงเปลี่ยนได้ กันพลาด */
+function signerCard(kind, editing) {
+  const k = KIND[kind];
+  return `<div class="card" data-card="${kind}"><div class="row"><h2>ลำดับลงนาม ${k.code} ${k.label}</h2>${editing ? '' : `<button class="primary" data-editsigners="${kind}">แก้ไข</button>`}</div>
+    <p class="mute">ผู้แจ้งเป็นขั้นแรกเสมอ การแก้มีผลกับคำแจ้งใหม่</p>${editing
+    ? `<form data-signers="${kind}"><div>${db.signers[kind].map(signerRow).join('')}</div><p><button type="button" data-addstep>เพิ่มขั้น</button></p><button class="primary">บันทึกลำดับ</button> <button type="button" data-locksigners="${kind}">ยกเลิก</button></form>`
+    : `<ol class="steps">${db.signers[kind].map((s) => `<li><b>${esc(s.role)}</b><br>${esc(s.name || 'ยังไม่ใส่ชื่อ')}<br><span class="mute">${esc(s.title)}</span></li>`).join('')}</ol>`}</div>`;
+}
+const signerCards = () => Object.keys(KIND).filter((kind) => db.me.manageSigners[kind]).map((kind) => signerCard(kind, false));
 
 /** ปุ่มของหน้างานซ่อม คืน true ถ้าจัดการแล้ว */
 function repairClick(b, d) {
@@ -149,6 +189,8 @@ function repairClick(b, d) {
     busy(b, async () => { const data = await call_('undoStep', page.data.repair.no); db = await call_('staffLoad'); go({ name: 'repair', data }); });
     return true;
   }
+  const kind = d.editsigners || d.locksigners;
+  if (kind) { b.closest('[data-card]').outerHTML = signerCard(kind, !!d.editsigners); return true; }
   const row = b.closest('.signer');
   if ('addstep' in d) { b.closest('form').firstElementChild.insertAdjacentHTML('beforeend', signerRow({})); return true; }
   if ('drop' in d) { row.remove(); return true; }
