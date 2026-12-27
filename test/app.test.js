@@ -328,3 +328,26 @@ test('ช่างเห็นงานที่มอบหมายให้�
   app.run('planRepair', token, no, { assignee: 'คนอื่น' });
   assert.throws(() => app.run('getRepair', tech, no), /ไม่พบ/);
 });
+
+test('อค.03: ออกได้เฉพาะงานที่อนุญาตแล้วและเสนอซื้อ ลงนามตามลำดับ แล้วรับของและชำระ', () => {
+  const { app, token, no } = reported();
+  app.run('planRepair', token, no, { assignee: 'ลุงช่าง', method: 'จัดซื้อวัสดุมาซ่อม' });
+  assert.ok(app.run('staffLoad', token).techs.includes('ลุงช่าง'));
+  const input = { kind: 'asset', supplier: 'ร้านทดสอบ', repairs: [no], items: [{ name: 'น้ำยา', qty: '2', unit: 'ถัง', price: '450.50' }] };
+  assert.throws(() => app.run('saveCredit', token, input), /ยังขอเครดิตไม่ได้/);
+  signAll(app, token, no);
+  assert.equal(app.run('staffLoad', token).buyable.length, 1);
+  const db = app.run('saveCredit', token, input);
+  assert.equal(db.created, 'อค.03.1/70');
+  assert.equal(db.credits[0].total, '901');
+  assert.equal(db.buyable.length, 0);
+  assert.throws(() => app.run('saveCredit', token, input), /ยังขอเครดิตไม่ได้/);
+  const id = db.created;
+  const yes = { result: 'yes', date: '2026-12-24' };
+  assert.throws(() => app.run('signCredit', token, id, 1, yes), /ลำดับ/);
+  assert.throws(() => app.run('advanceCredit', token, id, { to: 'received' }), /สถานะ/);
+  [0, 1, 2].forEach((i) => app.run('signCredit', token, id, i, yes));
+  app.run('advanceCredit', token, id, { to: 'received' });
+  assert.equal(app.run('advanceCredit', token, id, { to: 'paid' }).credits[0].status, 'ชำระแล้ว');
+  assert.throws(() => app.run('cancelCredit', token, id, 'x'), /ยกเลิกไม่ได้/);
+});

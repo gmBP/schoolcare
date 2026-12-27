@@ -22,7 +22,7 @@ const repairRows = (list) => '<div class="stack">' + table(['เลขที่'
 VIEWS.repairs = () => {
   const list = queue(repairFilter === 'pending' ? db.repairs.filter(isPending) : db.repairs);
   $('#view').innerHTML = `<div class="card"><div class="row"><h1>งานซ่อมแซม</h1><div>
-      ${[['pending', 'ยังไม่เสร็จ'], ['all', 'ทั้งหมด']].map(([k, t]) => `<button data-filter="${k}" class="${repairFilter === k ? 'primary' : ''}">${t}</button>`).join(' ')}</div></div>
+      ${canCredit() ? '<button data-go="credits">ขอเครดิตสินค้า อค.03</button> ' : ''}${[['pending', 'ยังไม่เสร็จ'], ['all', 'ทั้งหมด']].map(([k, t]) => `<button data-filter="${k}" class="${repairFilter === k ? 'primary' : ''}">${t}</button>`).join(' ')}</div></div>
       ${oneArea() ? `<p>${[['', 'สาย' + db.me.area], ['1', 'ทุกสาย']].map(([k, t]) => `<button data-areas="${k}" class="${allAreas === !!k ? 'primary' : ''}">${esc(t)}</button>`).join(' ')}</p>` : ''}</div>
     <div class="card">${repairRows(list)}</div>`;
 };
@@ -49,7 +49,7 @@ function flow({ repair: r, canEdit, canWork }, form) {
     const missing = officer && canEdit && open && !r.method;
     const state = s.result ? (s.result === 'yes' ? 'done' : 'no') : i === next ? 'now' : 'todo';
     const status = (s.result ? (i === 0 ? 'ส่งคำแจ้งแล้ว ' : s.result === 'yes' ? 'ลงนามแล้ว ' : 'ไม่อนุมัติ ') + thaiDate(s.date) : i === next ? 'รอขั้นนี้' : open ? 'รอขั้นก่อนหน้า' : 'ไม่ได้ดำเนินการ') + (missing ? ' · ยังไม่เสนอวิธีซ่อม' : '');
-    const plan = () => form('planRepair', `${input('assignee', 'ช่างที่มอบหมาย', r.assignee, 'list="techs"')}<datalist id="techs">${db.techs.map((t) => `<option value="${esc(t)}">`).join('')}</datalist>${select('method', 'วิธีซ่อม (ยังไม่รู้ ให้เว้นไว้)', db.lists.methods.filter((m, k) => r.kind === 'asset' || k < 3), r.method, 'รอช่างตรวจ')}${input('estimate', 'ประมาณการค่าใช้จ่าย (บาท)', r.estimate, 'inputmode="decimal"')}${input('opinion', 'รายละเอียดเพิ่มเติม', r.opinion)}`, 'บันทึกการมอบหมาย');
+    const plan = () => form('planRepair', `${orNew('assignee', 'ช่างที่มอบหมาย', db.techs, r.assignee, 'ช่าง', 'ยังไม่ระบุ')}${select('method', 'วิธีซ่อม (ยังไม่รู้ ให้เว้นไว้)', db.lists.methods.filter((m, k) => r.kind === 'asset' || k < 3), r.method, 'รอช่างตรวจ')}${input('estimate', 'ประมาณการค่าใช้จ่าย (บาท)', r.estimate, 'inputmode="decimal"')}${input('opinion', 'รายละเอียดเพิ่มเติม', r.opinion)}`, 'บันทึกการมอบหมาย');
     const body = [
       factList([['ผู้ลงนาม', s.name], ['ตำแหน่ง', s.title !== s.role && s.title], ['ความเห็น', s.note], ['บันทึกผลโดย', i > 0 && s.by && personName(s.by)]]),
       officer ? factList([['วิธีดำเนินการ', r.method], ['ช่างที่มอบหมาย', r.assignee], ['ประมาณการ', baht(r.estimate)], ['รายละเอียด', r.opinion]]) : '',
@@ -180,7 +180,7 @@ function memoHead(code, group, no, date, subject, r) {
 /** QR ใต้รหัส อค. ที่หัวบันทึก เจ้าหน้าที่สแกนเพื่อเปิดงาน */
 function memoQr(r) {
   const qr = qrcode(0, 'M');
-  qr.addData(new URL('staff.html#repair=' + encodeURIComponent(r.no), location.href).href);
+  qr.addData(new URL('staff.html#' + (r.repairs ? 'credit=' : 'repair=') + encodeURIComponent(r.no), location.href).href);
   qr.make();
   return `<div class="qr" role="img" aria-label="QR เปิดงาน ${esc(r.no)}">${qr.createSvgTag({ cellSize: 2, margin: 0, scalable: true })}</div>`;
 }

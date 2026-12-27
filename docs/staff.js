@@ -62,6 +62,11 @@ async function start() {
     history.replaceState(null, '', location.pathname);
     go({ name: 'repair', data: await call_('getRepair', decodeURIComponent(scanned[1])) });
   }
+  const credit = location.hash.match(/^#credit=(.+)$/); // มาจาก QR บนใบขอเครดิต
+  if (credit) {
+    history.replaceState(null, '', location.pathname);
+    go({ name: 'credit', no: decodeURIComponent(credit[1]) });
+  }
   const tagged = location.hash.match(/^#asset=(.+)$/); // มาจาก QR บนสติกเกอร์ครุภัณฑ์
   if (tagged) {
     history.replaceState(null, '', location.pathname);
@@ -114,6 +119,15 @@ const option = (value, label, chosen) => `<option value="${esc(value)}"${String(
 const options = (list, chosen, blank) => (blank === undefined ? '' : option('', blank, chosen)) + list.map((x) => (Array.isArray(x) ? option(x[0], x[1], chosen) : option(x, x, chosen))).join('');
 const input = (name, label, value, extra) => `<label>${esc(label)}<input name="${name}" value="${esc(value)}" ${extra || ''}></label>`;
 const select = (name, label, list, chosen, blank, extra) => `<label>${esc(label)}<select name="${name}" ${extra || ''}>${options(list, chosen, blank)}</select></label>`;
+/** เลือกจากรายชื่อ หรือเลือก "เพิ่มใหม่" แล้วพิมพ์ */
+const NEW = '__new';
+const orNew = (name, label, list, value, noun, blank, extra) => `<div><label>${esc(label)}<select name="${name}" data-ornew ${extra || ''}>${options([...(value && !list.includes(value) ? [value] : []), ...list, [NEW, '+ เพิ่ม' + noun + 'ใหม่']], value, blank)}</select></label>
+  <label hidden>ชื่อ${esc(noun)}ใหม่<input name="${name}New" maxlength="100" required disabled></label></div>`;
+const takeNew = (f) => Object.keys(f).forEach((k) => {
+  if (!k.endsWith('New')) return;
+  f[k.slice(0, -3)] = f[k];
+  delete f[k];
+});
 const tag = (status) => `<span class="tag${status === 'ปกติ' ? '' : ' bad'}">${esc(status)}</span>`;
 const table = (head, rows) => (rows.length ? `<div class="scroll"><table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '<p class="mute">ยังไม่มีข้อมูล</p>');
 
@@ -133,7 +147,7 @@ const json = (s) => { try { return JSON.parse(s) || {}; } catch (e) { return {};
 const STRUCTURE = ['ฐานราก', 'เสาและคาน', 'พื้น', 'ผนัง', 'โครงหลังคา', 'วัสดุมุง', 'ฝ้าเพดาน', 'บันได'];
 const SYSTEMS = ['ไฟฟ้า', 'ประปาและสุขาภิบาล', 'ป้องกันอัคคีภัย', 'ปรับอากาศ', 'เครือข่ายและกล้อง', 'สายล่อฟ้า'];
 
-const TITLES = { home: 'ภาพรวม', repairs: 'งานซ่อมแซม', repair: 'งานซ่อมแซม', memo: 'บันทึกข้อความ', buildings: 'ทะเบียนอาคาร', building: 'ทะเบียนอาคาร', assets: 'ทะเบียนครุภัณฑ์', asset: 'ทะเบียนครุภัณฑ์', receive: 'รับครุภัณฑ์', stickers: 'สติกเกอร์ QR', settings: 'ตั้งค่า' };
+const TITLES = { home: 'ภาพรวม', repairs: 'งานซ่อมแซม', repair: 'งานซ่อมแซม', memo: 'บันทึกข้อความ', buildings: 'ทะเบียนอาคาร', building: 'ทะเบียนอาคาร', assets: 'ทะเบียนครุภัณฑ์', asset: 'ทะเบียนครุภัณฑ์', receive: 'รับครุภัณฑ์', stickers: 'สติกเกอร์ QR', credits: 'ขอเครดิตสินค้า', credit: 'ขอเครดิตสินค้า', creditNew: 'ขอเครดิตสินค้า', creditMemo: 'ขอเครดิตสินค้า', settings: 'ตั้งค่า' };
 
 // เมนูของแต่ละตำแหน่ง สิทธิ์จริงตรวจที่ระบบหลังบ้านเสมอ
 const isTech = () => db.me.role === 'ช่าง';
@@ -167,7 +181,7 @@ function go(next) {
   $('.hero').hidden = page.name !== 'home';
   $('#heroTitle').textContent = 'สวัสดี ' + db.me.name;
   $('#heroText').textContent = [db.me.role + ' · ' + db.me.area, myDuties().length && 'ดูแล ' + myDuties().join(', '), 'ปีงบ ' + db.fy].filter(Boolean).join(' · ');
-  const tab = { repair: isTech() ? 'home' : 'repairs', memo: isTech() ? 'home' : 'repairs', building: 'buildings', asset: 'assets', receive: 'assets', stickers: 'assets' }[page.name] || page.name;
+  const tab = { credits: 'repairs', credit: 'repairs', creditNew: 'repairs', creditMemo: 'repairs', repair: isTech() ? 'home' : 'repairs', memo: isTech() ? 'home' : 'repairs', building: 'buildings', asset: 'assets', receive: 'assets', stickers: 'assets' }[page.name] || page.name;
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.go === tab));
   document.title = TITLES[page.name] + ' · School Care';
   VIEWS[page.name]();
@@ -306,7 +320,7 @@ const VIEWS = {
       ${db.staff ? `<div class="card"><h2>ผู้ใช้และสิทธิ์</h2>
         ${table(['ชื่อ', 'อีเมล', 'ระดับ', 'สายงาน', ''], db.staff.map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.email)}</td><td>${esc(s.role)}</td><td>${esc(s.area)}</td><td><button class="link" data-staff="${esc(s.email)}">แก้ไข</button></td></tr>`))}
         <div id="form"></div><p><button data-staff="">เพิ่มผู้ใช้</button></p></div>` : ''}
-      ${cols(canSetUp() ? (demo ? 'half' : 'c3') : 'half', ...[account, demo ? '' : password, ...signerCards()].filter(Boolean))}`;
+      ${cols(canSetUp() ? (demo ? 'half' : 'c3') : 'half', ...[account, demo ? '' : password, ...signerCards(), ...(canCredit() ? [techCard(false)] : [])].filter(Boolean))}`;
   },
 };
 
@@ -352,7 +366,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || !db || b.type === 'submit' && b.form) return;
   const d = b.dataset;
-  if (repairClick(b, d) || stickerClick(b, d)) return;
+  if (creditClick(b, d) || repairClick(b, d) || stickerClick(b, d)) return;
   if (d.go) { if (d.go === 'assets' && b.closest('nav, .hero')) filter = { q: '', buildingId: '', status: '', page: 1 }; return go({ name: d.go }); }
   if (d.building) return go({ name: 'building', id: d.building });
   if (d.assets) { filter = { q: '', buildingId: d.assets, room: d.room || '', status: '', page: 1 }; return go({ name: 'assets' }); }
@@ -377,6 +391,10 @@ document.addEventListener('click', (e) => {
 
 // อาคารเปลี่ยน รายการห้องเปลี่ยนตาม
 document.addEventListener('change', (e) => {
+  if (e.target.matches('[data-ornew]')) {
+    const box = e.target.form.elements[e.target.name + 'New'];
+    box.parentNode.hidden = box.disabled = e.target.value !== NEW;
+  }
   if (e.target.matches('[data-rooms]')) e.target.form.elements.room.innerHTML = options(roomList(e.target.value), '', 'เลือก');
 });
 
@@ -385,6 +403,8 @@ document.addEventListener('submit', (e) => {
   if (!form.closest('#view')) return;
   e.preventDefault();
   const f = readForm(form);
+  takeNew(f); // ช่องพิมพ์ชื่อใหม่ถูกเปิดเฉพาะเมื่อเลือกเพิ่มใหม่
+  if (creditSubmit(form, f, e.submitter)) return;
   if (repairSubmit(form, f, e.submitter)) return;
   if ('search' in form.dataset) { filter = { ...f, room: f.buildingId === filter.buildingId ? filter.room : '', page: 1 }; return go({ name: 'assets' }); }
   if ('password' in form.dataset) {

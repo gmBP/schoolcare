@@ -30,7 +30,10 @@ function staffLoad_(token) {
     repairs: visibleRepairs_(me).reverse().slice(0, 300).map((r) => ({ no: r.no, kind: r.kind, status: r.status, createdAt: r.createdAt, urgency: r.urgency, buildingId: r.buildingId, room: r.room, detail: r.detail, name: r.name,
       waiting: (json_(r.steps, []).find((s) => !s.result) || { role: '' }).role,
       assignee: r.assignee, checked: !!r.finding, phone: r.phone, reportNo: r.reportNo, reportWaiting: r.status === REPAIR.DONE ? (json_(r.reportSteps, []).find((s) => !s.result) || { role: '' }).role : '' })),
-    techs: read_('staff').filter((x) => x.role === ROLE.TECH).map((x) => x.name),
+    techs: techNames_(),
+    addedTechs: read_('techs').map((x) => x.name),
+    credits: me.role === ROLE.TECH || me.role === ROLE.KEEPER ? [] : read_('credits').reverse().slice(0, 200).map(creditView_),
+    buyable: canEdit_(me, AREA.BUILDING) || canEdit_(me, AREA.ASSET) ? buyableList_(me) : [],
     signers: { asset: signers_('asset'), building: signers_('building') },
     lists: { roles: ROLES, areas: AREAS, basis: BASIS, statuses: ASSET_STATUS, methods: METHODS, causes: CAUSES, proposals: PROPOSALS },
   };

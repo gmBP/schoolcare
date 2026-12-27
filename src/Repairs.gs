@@ -241,6 +241,7 @@ function planRepair_(token, no, input) {
     r.assignee = text_(input.assignee, 'ช่างที่มอบหมาย', 100);
     r.method = input.method || !r.assignee ? oneOf_(input.method, METHODS, 'วิธีดำเนินการ') : ''; // ส่งช่างไปตรวจก่อนได้ ยังไม่ต้องรู้วิธีซ่อม
     if (r.kind !== 'asset' && r.method === METHODS[3]) throw userError_('เสนอจำหน่ายใช้กับครุภัณฑ์เท่านั้น');
+    if (r.assignee && techNames_().indexOf(r.assignee) < 0) append_('techs', { name: r.assignee });
     r.estimate = number_(input.estimate, 'ประมาณการค่าใช้จ่าย');
     r.opinion = text_(input.opinion, 'รายละเอียดเพิ่มเติม', 300);
     return ['มอบหมาย / วิธีซ่อม', [r.method, r.assignee, r.estimate && 'ประมาณ ' + r.estimate + ' บาท'].filter(Boolean).join(' · ')];
