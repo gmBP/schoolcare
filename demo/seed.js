@@ -40,7 +40,7 @@ function seed() {
   run('submitRepair', teacher, { ...who, kind: 'asset', room: '111', items: [{ id: aircon.id, symptom: 'เปิดแล้วไม่เย็น มีน้ำหยด' }], urgency: 'เร่งด่วน' });
   const roof = run('submitRepair', teacher, { ...who, kind: 'building', room: '112', category: 'หลังคา', items: [{ name: 'ฝ้าเพดาน', point: 'กลางห้อง', symptom: 'ฝนตกแล้วน้ำรั่ว' }] }).no;
   const today = now_().slice(0, 10);
-  [0, 1, 2, 3, 4].forEach((i) => run('signStep', token, roof, i, { result: 'yes', date: today }));
+  [1, 2, 3, 4].forEach((i) => run('signStep', token, roof, i, { result: 'yes', date: today }));
   run('saveDuty', token, { buildingId, fy: String(db.fy), email: 'keeper@bp-school.ac.th', basis: 'ได้รับมอบหมาย' });
 }
 if (!data.sheets[TABLES.staff[0]]) {

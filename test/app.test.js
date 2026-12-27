@@ -170,7 +170,7 @@ function reported(extra) {
   const { no } = x.app.run('submitRepair', teacher, input);
   return { ...x, asset, input, no, teacher };
 }
-const signAll = (app, token, no) => [0, 1, 2, 3, 4].forEach((i) => app.run('signStep', token, no, i, { result: 'yes', date: '2026-12-24' }));
+const signAll = (app, token, no) => [1, 2, 3, 4].forEach((i) => app.run('signStep', token, no, i, { result: 'yes', date: '2026-12-24' }));
 
 test('แจ้งซ่อม: เลขที่แยกชนิด รูปเก็บใน Drive และข้อมูลสาธารณะไม่มีราคาหรือเบอร์โทร', () => {
   const { app, token, buildingId, no, input, teacher } = reported();
@@ -200,12 +200,15 @@ test('ลงนามตามลำดับ ข้ามขั้นหรื�
   const { app, token, no, asset } = reported();
   const yes = { result: 'yes', date: '2026-12-24' };
   assert.throws(() => app.run('workRepair', token, no, {}), /หลังอนุมัติ/);
-  assert.throws(() => app.run('signStep', token, no, 1, yes), /ลำดับ/);
-  assert.equal(app.run('markPrinted', token, no).repair.status, 'รอลงนาม');
-  app.run('signStep', token, no, 0, yes);
+  // ขั้นผู้แจ้งเสร็จตั้งแต่ส่ง บันทึกซ้ำหรือยกเลิกไม่ได้
+  assert.equal(app.run('getRepair', token, no).repair.steps[0].result, 'yes');
+  assert.throws(() => app.run('undoStep', token, no), /ไม่มีขั้น/);
   assert.throws(() => app.run('signStep', token, no, 0, yes), /ลำดับ/);
-  assert.throws(() => app.run('signStep', token, no, 1, { result: 'no', date: '2026-12-24' }), /หมายเหตุ/);
-  assert.equal(app.run('undoStep', token, no).repair.steps[0].result, undefined);
+  assert.throws(() => app.run('signStep', token, no, 2, yes), /ลำดับ/);
+  app.run('signStep', token, no, 1, yes);
+  assert.throws(() => app.run('signStep', token, no, 1, yes), /ลำดับ/);
+  assert.throws(() => app.run('signStep', token, no, 2, { result: 'no', date: '2026-12-24' }), /หมายเหตุ/);
+  assert.equal(app.run('undoStep', token, no).repair.steps[1].result, undefined);
   signAll(app, token, no);
   assert.equal(app.run('getAsset', token, asset.id).asset.status, 'ชำรุด');
   assert.throws(() => app.run('workRepair', token, no, { done: 'yes' }), /บันทึกการซ่อม/);

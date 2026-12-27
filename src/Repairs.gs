@@ -130,7 +130,8 @@ function submitRepair_(token, input) {
     r.createdAt = r.updatedAt = now_();
     const folder = bytes.length && DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER_ID'));
     r.files = JSON.stringify(bytes.map((b, i) => folder.createFile(Utilities.newBlob(b, 'image/jpeg', r.no.replace(/\//g, '-') + '-' + (i + 1) + '.jpg')).getId()));
-    r.steps = JSON.stringify([{ role: 'ผู้แจ้ง', name: r.name, title: r.position }].concat(signers_(kind)));
+    // ผู้แจ้งเป็นคนส่งเอง ขั้นแรกจึงเสร็จทันที
+    r.steps = JSON.stringify([{ role: 'ผู้แจ้ง', name: r.name, title: r.position, result: 'yes', date: r.createdAt.slice(0, 10), by: email }].concat(signers_(kind)));
     append_('repairs', r);
     log_(r.no, email, 'แจ้งซ่อม', r.detail);
     items.filter((x) => x.id).forEach((x) => log_(x.id, email, 'แจ้งซ่อม', r.no + ' ' + x.symptom));
@@ -266,7 +267,7 @@ function undoStep_(token, no) {
   return updateRepair_(token, no, editRight_, (r) => {
     const steps = json_(r.steps, []);
     const last = steps.filter((s) => s.result).length - 1;
-    if (last < 0 || [REPAIR.SIGNING, REPAIR.APPROVED, REPAIR.REJECTED].indexOf(r.status) < 0) throw userError_('ไม่มีขั้นให้ยกเลิก');
+    if (last < 1 || [REPAIR.SIGNING, REPAIR.APPROVED, REPAIR.REJECTED].indexOf(r.status) < 0) throw userError_('ไม่มีขั้นให้ยกเลิก');
     const role = steps[last].role;
     ['result', 'date', 'note', 'by'].forEach((k) => delete steps[last][k]);
     r.steps = JSON.stringify(steps);

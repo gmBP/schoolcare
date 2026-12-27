@@ -1,7 +1,7 @@
 // ไฟล์นี้สร้างด้วย npm run demo ห้ามแก้ตรง ๆ ใช้เฉพาะเมื่อยังไม่ได้ใส่ API_URL
 function createDemo() {
 // จำลองบริการของ Apps Script ในเบราว์เซอร์ สำหรับโหมดทดลองเท่านั้น ข้อมูลอยู่ในเครื่องของผู้ลอง
-const STORE_KEY = 'schoolcare-demo-5';
+const STORE_KEY = 'schoolcare-demo-6';
 let random = Math.random;
 const OWNER = 'demo@bp-school.ac.th';
 const memory = typeof localStorage === 'undefined' ? null : localStorage;
@@ -864,7 +864,8 @@ function submitRepair_(token, input) {
     r.createdAt = r.updatedAt = now_();
     const folder = bytes.length && DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER_ID'));
     r.files = JSON.stringify(bytes.map((b, i) => folder.createFile(Utilities.newBlob(b, 'image/jpeg', r.no.replace(/\//g, '-') + '-' + (i + 1) + '.jpg')).getId()));
-    r.steps = JSON.stringify([{ role: 'ผู้แจ้ง', name: r.name, title: r.position }].concat(signers_(kind)));
+    // ผู้แจ้งเป็นคนส่งเอง ขั้นแรกจึงเสร็จทันที
+    r.steps = JSON.stringify([{ role: 'ผู้แจ้ง', name: r.name, title: r.position, result: 'yes', date: r.createdAt.slice(0, 10), by: email }].concat(signers_(kind)));
     append_('repairs', r);
     log_(r.no, email, 'แจ้งซ่อม', r.detail);
     items.filter((x) => x.id).forEach((x) => log_(x.id, email, 'แจ้งซ่อม', r.no + ' ' + x.symptom));
@@ -1000,7 +1001,7 @@ function undoStep_(token, no) {
   return updateRepair_(token, no, editRight_, (r) => {
     const steps = json_(r.steps, []);
     const last = steps.filter((s) => s.result).length - 1;
-    if (last < 0 || [REPAIR.SIGNING, REPAIR.APPROVED, REPAIR.REJECTED].indexOf(r.status) < 0) throw userError_('ไม่มีขั้นให้ยกเลิก');
+    if (last < 1 || [REPAIR.SIGNING, REPAIR.APPROVED, REPAIR.REJECTED].indexOf(r.status) < 0) throw userError_('ไม่มีขั้นให้ยกเลิก');
     const role = steps[last].role;
     ['result', 'date', 'note', 'by'].forEach((k) => delete steps[last][k]);
     r.steps = JSON.stringify(steps);
@@ -1082,7 +1083,7 @@ function seed() {
   run('submitRepair', teacher, { ...who, kind: 'asset', room: '111', items: [{ id: aircon.id, symptom: 'เปิดแล้วไม่เย็น มีน้ำหยด' }], urgency: 'เร่งด่วน' });
   const roof = run('submitRepair', teacher, { ...who, kind: 'building', room: '112', category: 'หลังคา', items: [{ name: 'ฝ้าเพดาน', point: 'กลางห้อง', symptom: 'ฝนตกแล้วน้ำรั่ว' }] }).no;
   const today = now_().slice(0, 10);
-  [0, 1, 2, 3, 4].forEach((i) => run('signStep', token, roof, i, { result: 'yes', date: today }));
+  [1, 2, 3, 4].forEach((i) => run('signStep', token, roof, i, { result: 'yes', date: today }));
   run('saveDuty', token, { buildingId, fy: String(db.fy), email: 'keeper@bp-school.ac.th', basis: 'ได้รับมอบหมาย' });
 }
 if (!data.sheets[TABLES.staff[0]]) {

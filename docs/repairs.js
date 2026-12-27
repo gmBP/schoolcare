@@ -46,15 +46,15 @@ function flow({ repair: r, canEdit, canWork }, form) {
     const officer = i === 1;
     const missing = officer && canEdit && open && !r.method;
     const state = s.result ? (s.result === 'yes' ? 'done' : 'no') : i === next ? 'now' : 'todo';
-    const status = (s.result ? (s.result === 'yes' ? 'ลงนามแล้ว ' : 'ไม่อนุมัติ ') + thaiDate(s.date) : i === next ? 'รอขั้นนี้' : open ? 'รอขั้นก่อนหน้า' : 'ไม่ได้ดำเนินการ') + (missing ? ' · ยังไม่กรอกความเห็น' : '');
+    const status = (s.result ? (i === 0 ? 'ส่งคำแจ้งแล้ว ' : s.result === 'yes' ? 'ลงนามแล้ว ' : 'ไม่อนุมัติ ') + thaiDate(s.date) : i === next ? 'รอขั้นนี้' : open ? 'รอขั้นก่อนหน้า' : 'ไม่ได้ดำเนินการ') + (missing ? ' · ยังไม่กรอกความเห็น' : '');
     const plan = () => form('planRepair', `${select('method', 'วิธีดำเนินการ', db.lists.methods, r.method, 'เลือก', 'required')}${input('estimate', 'ประมาณการค่าใช้จ่าย (บาท)', r.estimate, 'inputmode="decimal"')}${input('opinion', 'สาเหตุ', r.opinion)}`, 'บันทึกความเห็น');
     const body = [
-      factList([['ผู้ลงนาม', s.name], ['ตำแหน่ง', s.title !== s.role && s.title], ['ความเห็น', s.note], ['บันทึกผลโดย', s.by && personName(s.by)]]),
+      factList([['ผู้ลงนาม', s.name], ['ตำแหน่ง', s.title !== s.role && s.title], ['ความเห็น', s.note], ['บันทึกผลโดย', i > 0 && s.by && personName(s.by)]]),
       officer ? factList([['วิธีดำเนินการ', r.method], ['ประมาณการ', baht(r.estimate)], ['สาเหตุ', r.opinion]]) : '',
       officer && canEdit && open ? (r.method ? `<details><summary>แก้ไขความเห็นเจ้าหน้าที่</summary>${plan()}</details>` : `<h3>ความเห็นเจ้าหน้าที่ (พิมพ์ในบันทึก)</h3>${plan()}`) : '',
       i === next && canEdit ? `<h3>บันทึกผลจากกระดาษที่ลงนามแล้ว</h3>${form('signStep', `<input type="hidden" name="index" value="${i}">
         ${select('result', 'ผล', [['yes', i === r.steps.length - 1 ? 'อนุมัติ' : 'ลงนาม / เห็นชอบ'], ['no', 'ไม่อนุมัติ']], 'yes')}${input('date', 'วันที่ลงนามบนกระดาษ', today(), 'type="date" required')}${input('note', 'ความเห็นของผู้ลงนาม (จำเป็นเมื่อไม่อนุมัติ)', '')}`, 'บันทึกผล')}` : '',
-      i === last && canUndo ? '<p><button class="link danger" data-undo>ยกเลิกผลขั้นนี้ (กดผิด)</button></p>' : '',
+      i === last && i > 0 && canUndo ? '<p><button class="link danger" data-undo>ยกเลิกผลขั้นนี้ (กดผิด)</button></p>' : '',
     ].join('');
     return flowStep(state, i + 1, i === next || (missing && i !== next), s.role, status, body || '<p class="mute">ยังไม่มีข้อมูล</p>');
   });
