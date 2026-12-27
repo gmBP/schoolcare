@@ -134,8 +134,8 @@ const memoWhere = (r) => {
   return buildingName(r.buildingId) + (floor ? ' ชั้น ' + floor : '') + (r.room ? ' ห้อง ' + r.room : '');
 };
 
-function memoHead(code, group, no, date, subject) {
-  return `<div class="mh"><img src="garuda.png" alt="ตราครุฑ"><h1>บันทึกข้อความ</h1><b>${code}</b></div>
+function memoHead(code, group, no, date, subject, r) {
+  return `<div class="mh"><img src="garuda.png" alt="ตราครุฑ"><h1>บันทึกข้อความ</h1><div class="mc"><div><b>${code}</b>${memoQr(r)}</div></div></div>
       <div class="ln">${memoLine('<b>ส่วนราชการ</b>', group + ' โรงเรียนบางพลีราษฎร์บำรุง')}</div>
       <div class="ln">${memoLine('<b>ที่</b>', no)}${memoLine('<b>วันที่</b>', thaiDate(date))}</div>
       <div class="ln">${memoLine('<b>เรื่อง</b>', subject)}</div>
@@ -143,12 +143,12 @@ function memoHead(code, group, no, date, subject) {
       <div><b>เรียน</b> ผู้อำนวยการโรงเรียนบางพลีราษฎร์บำรุง</div>`;
 }
 
-/** QR ท้ายบันทึก เจ้าหน้าที่สแกนเพื่อเปิดงาน */
-function memoFoot(r, no) {
+/** QR ใต้รหัส อค. ที่หัวบันทึก เจ้าหน้าที่สแกนเพื่อเปิดงาน */
+function memoQr(r) {
   const qr = qrcode(0, 'M');
   qr.addData(new URL('staff.html#repair=' + encodeURIComponent(r.no), location.href).href);
   qr.make();
-  return `<div class="foot"><div>รหัสบันทึกข้อความ<br><b>${esc(no)}</b><br>เจ้าหน้าที่สแกนเพื่อเปิดงาน</div><div class="qr" role="img" aria-label="QR เปิดงาน ${esc(r.no)}">${qr.createSvgTag({ cellSize: 2, margin: 0, scalable: true })}</div></div>`;
+  return `<div class="qr" role="img" aria-label="QR เปิดงาน ${esc(r.no)}">${qr.createSvgTag({ cellSize: 2, margin: 0, scalable: true })}</div>`;
 }
 
 /** รายงานผลการซ่อม อค.05.1 / อค.05.2 ตามแบบ MemoResult แสดงเฉพาะส่วนที่มีข้อมูล */
@@ -163,7 +163,7 @@ function reportHtml(r) {
   };
   return `
     <div class="sheet report">
-      ${memoHead(code, k.group, r.reportNo, r.reportAt, 'รายงานผลการซ่อมแซม' + k.label)}
+      ${memoHead(code, k.group, r.reportNo, r.reportAt, 'รายงานผลการซ่อมแซม' + k.label, r)}
       <div class="just">ตามบันทึกข้อความที่ ${esc(r.no)} ซึ่งได้รับอนุญาตให้ซ่อมแซมนั้น บัดนี้ได้ดำเนินการแล้ว ดังนี้</div>
       <table class="results"><thead><tr><th>ที่</th><th>รายการ</th><th>การดำเนินการ</th><th>ผล</th><th>ค่าใช้จ่าย (บาท)</th></tr></thead><tbody>${rows}${r.cost ? `<tr><td></td><td>รวม</td><td></td><td></td><td class="mid"><b>${money(r.cost)}</b></td></tr>` : ''}</tbody></table>
       <div class="ln">${memoLine('ดำเนินการโดย', r.doneBy)}${memoLine('แล้วเสร็จวันที่', thaiDate(r.doneAt))}</div>
@@ -171,7 +171,6 @@ function reportHtml(r) {
       <div class="indent">จึงเรียนมาเพื่อโปรดทราบ</div>
       <div class="own">${memoSign(r.name, 'ผู้แจ้ง')}</div>
       <div class="opinions">${r.reportSteps.map(cell).join('')}</div>
-      ${memoFoot(r, r.reportNo)}
     </div>`;
 }
 
@@ -197,7 +196,7 @@ function memoHtml(r, stats) {
   const rows = r.items.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(asset ? x.code : x.point)}</td><td>${esc(x.symptom)}</td></tr>`).join('');
   return `
     <div class="sheet">
-      ${memoHead(k.code, k.group, r.no, r.createdAt, 'ขอแจ้งซ่อมแซม' + k.label)}
+      ${memoHead(k.code, k.group, r.no, r.createdAt, 'ขอแจ้งซ่อมแซม' + k.label, r)}
       <div class="ln first">${line('ข้าพเจ้า', r.name)}${line('ตำแหน่ง', r.position)}</div>
       <div class="ln">${line('สังกัด', r.department)}${line('ติดต่อ', r.phone)}</div>
       <div class="ln">${line('มีความประสงค์แจ้งซ่อม ณ', where)}<span class="lb">ดังนี้</span></div>
@@ -205,7 +204,6 @@ function memoHtml(r, stats) {
       <div class="indent">จึงเรียนมาเพื่อโปรดพิจารณา</div>
       <div class="own">${r.files.length ? '<div class="shots request"></div>' : ''}${sign(r.name, 'ผู้แจ้งซ่อม')}</div>
       <div class="opinions">${steps.map(cell).join('')}</div>
-      ${memoFoot(r, r.no)}
     </div>`;
 }
 

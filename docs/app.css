@@ -139,7 +139,7 @@ details summary{cursor:pointer;color:var(--od);margin-bottom:10px}
 .sheet{width:794px;min-height:1123px;margin:0 auto 16px;background:#fff;color:#000;border:1px solid var(--line);padding:1.5cm 2cm 2cm 3cm;font:16pt/normal "TH Sarabun New",Sarabun,sans-serif;display:flex;flex-direction:column;gap:0}
 .sheet p{margin:0}.sheet hr{width:100%;border:0;border-top:1px solid #000;margin:6pt 0}
 .mh{display:grid;grid-template-columns:90px 1fr 90px;align-items:center}
-.mh img{width:1.5cm;height:1.5cm;object-fit:contain}.mh h1{font:700 29pt/35pt "TH Sarabun New",Sarabun,sans-serif;text-align:center;margin:0}.mh b{align-self:start;text-align:right}
+.mh img{width:1.5cm;height:1.5cm;object-fit:contain}.mh h1{font:700 29pt/35pt "TH Sarabun New",Sarabun,sans-serif;text-align:center;margin:0}.mc{align-self:start;height:0;position:relative}.mc>div{position:absolute;right:0;top:-30px;display:flex;flex-direction:column;align-items:flex-end;gap:2px;line-height:1.1;white-space:nowrap}
 .ln{display:flex;gap:6px;align-items:baseline}.ln.first{padding-left:2.5cm;margin-top:6pt}
 .ln .lb{white-space:nowrap}.ln .fill{flex:1 1 40px;min-width:0;border-bottom:1px dotted #000;padding:0 6px;overflow-wrap:anywhere}
 .sheet table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:16pt;margin:6pt 0}
@@ -153,8 +153,7 @@ details summary{cursor:pointer;color:var(--od);margin-bottom:10px}
 .cell{border:solid #000;border-width:0 1px 1px 0;padding:4px 8px;display:flex;flex-direction:column;gap:2px;break-inside:avoid;min-width:0;overflow-wrap:anywhere}
 .cell:last-child:nth-child(odd){grid-column:span 2}.cell .sg{margin-top:8px}
 .sheet .box{display:inline-block;width:11px;height:11px;border:1.3px solid #000;margin:0 4px 0 0;font-size:11px;line-height:10px;text-align:center}
-.foot{margin-top:auto;display:flex;justify-content:flex-end;gap:10px;align-items:center;text-align:right;line-height:1}
-.qr{width:72px;height:72px;flex:none}.qr svg{display:block;width:100%;height:100%}
+.qr{width:64px;height:64px;flex:none}.qr svg{display:block;width:100%;height:100%}
 @media print{
   @page{size:A4;margin:0}
   header,nav,.hero,.demo,#msg,.noprint{display:none!important}
