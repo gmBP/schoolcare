@@ -174,9 +174,9 @@ const signAll = (app, token, no) => [1, 2, 3, 4].forEach((i) => app.run('signSte
 
 test('แจ้งซ่อม: เลขที่แยกชนิด รูปเก็บใน Drive และข้อมูลสาธารณะไม่มีราคาหรือเบอร์โทร', () => {
   const { app, token, buildingId, no, input, teacher } = reported();
-  assert.equal(no, 'อค.04-1/001/2570');
-  assert.equal(app.run('submitRepair', teacher, { ...input, kind: 'building', category: 'หลังคา', items: [{ name: 'ฝ้า', point: 'กลางห้อง', symptom: 'รั่ว' }], photos: [] }).no, 'อค.05-1/001/2570');
-  assert.equal(app.run('submitRepair', teacher, input).no, 'อค.04-1/002/2570');
+  assert.equal(no, 'อค.04.1.1/70');
+  assert.equal(app.run('submitRepair', teacher, { ...input, kind: 'building', category: 'หลังคา', items: [{ name: 'ฝ้า', point: 'กลางห้อง', symptom: 'รั่ว' }], photos: [] }).no, 'อค.04.2.1/70');
+  assert.equal(app.run('submitRepair', teacher, input).no, 'อค.04.1.2/70');
   assert.deepEqual(Object.keys(app.run('getRoomAssets', buildingId, '111')[0]).sort(), ['code', 'id', 'name', 'status']);
   const mine = app.run('getMyRepairs', teacher);
   assert.equal(mine.length, 3);
@@ -288,7 +288,7 @@ test('รายงานผลซ่อม: ออกเลขเมื่อซ
   assert.throws(() => app.run('signReport', token, no, 0, {}), /ยังไม่มีรายงาน/);
   assert.throws(() => work('ใช้งานได้', { date: '2099-01-01' }), /วันที่แล้วเสร็จ/);
   let { repair } = work('ใช้งานไม่ได้');
-  assert.match(repair.reportNo, /^อค\.04-2\/001\/\d{4}$/);
+  assert.match(repair.reportNo, /^อค\.05\.1\.1\/\d{2}$/);
   assert.deepEqual([repair.cost, repair.reportSteps.length, repair.afterFiles.length], ['6500', 4, 1]);
   assert.equal(app.run('getAsset', token, repair.items[0].id).asset.status, 'ชำรุด');
   assert.match(app.run('getRepairPhoto', token, no, repair.afterFiles[0]), /^data:image/);
@@ -305,4 +305,11 @@ test('รายงานผลซ่อม: ออกเลขเมื่อซ
   work('ใช้งานได้');
   [0, 1, 2, 3].forEach((i) => app.run('signReport', token, no, i, {}));
   assert.equal(app.run('staffLoad', token).repairs.find((r) => r.no === no).reportWaiting, '');
+});
+
+test('เลขเอกสาร: ลำดับไม่เติมศูนย์ นับต่อเกินหลักสิบ และแยกตามรหัสกับปีงบ', () => {
+  const { app } = reported();
+  const next = (code, used) => app.context.nextNo_(code, used);
+  const yy = next('อค.04.1', []).slice(-2);
+  assert.equal(next('อค.04.1', ['อค.04.1.9/' + yy, 'อค.04.1.10/' + yy, 'อค.04.2.30/' + yy, 'อค.04.1.50/00', '']), 'อค.04.1.11/' + yy);
 });

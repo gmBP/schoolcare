@@ -218,7 +218,7 @@ a.button.block{display:flex;align-items:center;justify-content:center;text-decor
 .flow h3{font-size:1em;margin:10px 0 6px}
 .flow dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:0 0 8px}
 .flow dt{color:var(--mute)}.flow dd{margin:0}
-/* รายงานผลการซ่อม อค.04-2 / 05-2 */
+/* รายงานผลการซ่อม อค.05.1 / 05.2 */
 .sheet table.results th:nth-child(1){width:7%}.sheet table.results th:nth-child(2){width:27%}.sheet table.results th:nth-child(3){width:34%}.sheet table.results th:nth-child(4),.sheet table.results th:nth-child(5){width:16%}
 .sheet td.mid{text-align:center}
 .sheet .just{display:block;text-indent:2.5cm}

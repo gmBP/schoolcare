@@ -1,8 +1,8 @@
-// หน้าเจ้าหน้าที่: งานแจ้งซ่อม บันทึก อค.04-1 / อค.05-1 และลำดับลงนาม ใช้ร่วมกับ staff.js
-const KIND = { asset: { code: 'อค.04-1', area: 'พัสดุ', label: 'ครุภัณฑ์', group: 'กลุ่มบริหารงบประมาณ', unit: 'งานพัสดุ' }, building: { code: 'อค.05-1', area: 'อาคารสถานที่', label: 'อาคารสถานที่', group: 'กลุ่มบริหารทั่วไป', unit: 'งานอาคารสถานที่' } };
+// หน้าเจ้าหน้าที่: งานแจ้งซ่อม บันทึก อค.04.1 / อค.04.2 และลำดับลงนาม ใช้ร่วมกับ staff.js
+const KIND = { asset: { code: 'อค.04.1', area: 'พัสดุ', label: 'ครุภัณฑ์', group: 'กลุ่มบริหารงบประมาณ', unit: 'งานพัสดุ' }, building: { code: 'อค.04.2', area: 'อาคารสถานที่', label: 'อาคารสถานที่', group: 'กลุ่มบริหารทั่วไป', unit: 'งานอาคารสถานที่' } };
 const OPEN = ['รอเสนอ', 'รอลงนาม'];
 const PENDING = [...OPEN, 'อนุมัติแล้ว', 'กำลังซ่อม'];
-const REPORT_CODE = { asset: 'อค.04-2', building: 'อค.05-2' };
+const REPORT_CODE = { asset: 'อค.05.1', building: 'อค.05.2' };
 const isPending = (r) => PENDING.includes(r.status) || !!r.reportWaiting; // รายงานผลยังไม่ครบก็ยังไม่จบงาน
 let repairFilter = 'pending';
 let allAreas = false;
@@ -151,7 +151,7 @@ function memoFoot(r, no) {
   return `<div class="foot"><div>รหัสบันทึกข้อความ<br><b>${esc(no)}</b><br>เจ้าหน้าที่สแกนเพื่อเปิดงาน</div><div class="qr" role="img" aria-label="QR เปิดงาน ${esc(r.no)}">${qr.createSvgTag({ cellSize: 2, margin: 0, scalable: true })}</div></div>`;
 }
 
-/** รายงานผลการซ่อม อค.04-2 / อค.05-2 ตามแบบ MemoResult แสดงเฉพาะส่วนที่มีข้อมูล */
+/** รายงานผลการซ่อม อค.05.1 / อค.05.2 ตามแบบ MemoResult แสดงเฉพาะส่วนที่มีข้อมูล */
 function reportHtml(r) {
   const k = KIND[r.kind];
   const code = REPORT_CODE[r.kind];

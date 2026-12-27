@@ -1,7 +1,7 @@
-// แจ้งซ่อม บันทึกข้อความ อค.04-1 (ครุภัณฑ์) และ อค.05-1 (อาคารสถานที่) และการรายงานผลลงนามตามลำดับ
+// แจ้งซ่อม บันทึกข้อความ อค.04.1 (ครุภัณฑ์) และ อค.04.2 (อาคารสถานที่) และการรายงานผลลงนามตามลำดับ
 // กระดาษเป็นหลักฐานจริง ระบบพิมพ์บันทึกให้เสนอลงนาม แล้วเจ้าหน้าที่นำผลมากดตามลำดับ
 
-const KIND = { asset: { code: 'อค.04-1', area: 'พัสดุ', label: 'ครุภัณฑ์' }, building: { code: 'อค.05-1', area: 'อาคารสถานที่', label: 'อาคารสถานที่' } };
+const KIND = { asset: { code: 'อค.04.1', area: 'พัสดุ', label: 'ครุภัณฑ์' }, building: { code: 'อค.04.2', area: 'อาคารสถานที่', label: 'อาคารสถานที่' } };
 const REPAIR = { NEW: 'รอเสนอ', SIGNING: 'รอลงนาม', APPROVED: 'อนุมัติแล้ว', WORKING: 'กำลังซ่อม', DONE: 'ซ่อมเสร็จ', REJECTED: 'ไม่อนุมัติ', CANCELLED: 'ยกเลิก' };
 const CATEGORIES = ['ประตู หน้าต่าง', 'พื้น กระเบื้อง', 'ผนัง ฝ้าเพดาน', 'หลังคา', 'ไฟฟ้า', 'ประปา สุขาภิบาล', 'อื่น ๆ'];
 const METHODS = ['ช่างของโรงเรียนซ่อม', 'จัดซื้อวัสดุมาซ่อม', 'จ้างเหมาซ่อม'];
@@ -79,18 +79,18 @@ function photoBytes_(url) {
   return Utilities.base64Decode(m[1]);
 }
 
-/** เลขที่ อค.04-1/001/ปีงบประมาณ เริ่มใหม่ทุก 1 ต.ค. ต้องเรียกภายใน withLock_ */
+/** เลขที่ อค.04.1.ลำดับ/ปีงบ 2 ตัวท้าย เช่น อค.04.1.1/70 เริ่มใหม่ทุก 1 ต.ค. ต้องเรียกภายใน withLock_ */
 function nextRepairNo_(kind, all) {
   return nextNo_(KIND[kind].code, all.map((r) => r.no));
 }
 
 /** เลขถัดไปของรหัสเอกสารในปีงบประมาณนี้ จากเลขที่ออกไปแล้ว */
 function nextNo_(code, used) {
-  const prefix = code + '/';
-  const suffix = '/' + fiscalYear_();
+  const prefix = code + '.';
+  const suffix = '/' + String(fiscalYear_()).slice(-2);
   const last = used.filter((no) => no && no.indexOf(prefix) === 0 && no.slice(-suffix.length) === suffix)
-    .reduce((max, no) => Math.max(max, Number(no.split('/')[1]) || 0), 0);
-  return prefix + String(last + 1).padStart(3, '0') + suffix;
+    .reduce((max, no) => Math.max(max, Number(no.slice(prefix.length, -suffix.length)) || 0), 0);
+  return prefix + (last + 1) + suffix;
 }
 
 function submitRepair_(token, input) {
@@ -200,8 +200,8 @@ function getRepair_(token, no) {
 /** ตัวเลขประกอบความเห็นเจ้าหน้าที่ในบันทึก: ครั้งที่ซ่อม (รวมครั้งนี้) ค่าซ่อมสะสม และมูลค่าสุทธิ */
 function repairStats_(r) {
   const ids = json_(r.items, []).map((x) => x.id).filter(Boolean);
-  const fy = r.no.split('/')[2];
-  const related = (x) => (r.kind === 'asset' ? json_(x.items, []).some((i) => ids.indexOf(i.id) >= 0) : x.buildingId === r.buildingId && x.no.split('/')[2] === fy);
+  const fy = r.no.split('/')[1];
+  const related = (x) => (r.kind === 'asset' ? json_(x.items, []).some((i) => ids.indexOf(i.id) >= 0) : x.buildingId === r.buildingId && x.no.split('/')[1] === fy);
   const before = read_('repairs').filter((x) => x.row < r.row && x.kind === r.kind && x.status !== REPAIR.REJECTED && x.status !== REPAIR.CANCELLED && related(x));
   const net = read_('assets').filter((a) => ids.indexOf(a.id) >= 0).map(netValue_).filter(Boolean);
   return { times: before.length + 1, cost: before.reduce((sum, x) => sum + (Number(x.cost) || 0), 0), net: net.length ? net.reduce((sum, v) => sum + Number(v), 0).toFixed(2) : '' };
