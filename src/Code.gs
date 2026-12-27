@@ -11,7 +11,7 @@ function actions_() {
     userRequestCode: userRequestCode_, userVerifyCode: userVerifyCode_, submitRepair: submitRepair_, getMyRepairs: getMyRepairs_,
     // เจ้าหน้าที่
     getRepair: getRepair_, getRepairPhoto: getRepairPhoto_, planRepair: planRepair_, markPrinted: markPrinted_,
-    signStep: signStep_, undoStep: undoStep_, cancelRepair: cancelRepair_, workRepair: workRepair_, saveSigners: saveSigners_,
+    signStep: signStep_, undoStep: undoStep_, cancelRepair: cancelRepair_, workRepair: workRepair_, signReport: signReport_, undoReport: undoReport_, saveSigners: saveSigners_,
     staffSignIn: staffSignIn_, staffRequestCode: staffRequestCode_, staffVerifyCode: staffVerifyCode_,
     staffChangePassword: staffChangePassword_, staffSetPassword: staffSetPassword_,
     staffLoad: staffLoad_, saveStaff: saveStaff_, removeStaff: removeStaff_, saveDuty: saveDuty_, removeDuty: removeDuty_,

@@ -180,7 +180,7 @@ const VIEWS = {
   home() {
     const total = Object.values(db.counts).reduce((s, c) => ({ total: s.total + c.total, bad: s.bad + c.bad }), { total: 0, bad: 0 });
     const mine = db.duties.filter((d) => d.email === db.me.email && d.fy === String(db.fy));
-    const pending = db.repairs.filter((r) => PENDING.includes(r.status));
+    const pending = db.repairs.filter(isPending);
     const urgent = (list) => list.filter((r) => r.urgency === 'เร่งด่วน').length;
     const kpis = (list) => { $('#kpis').innerHTML = list.map(([n, label, kind]) => `<div class="kpi ${kind || ''}"><b>${n.toLocaleString('th-TH')}</b><span>${label}</span></div>`).join(''); };
     const listCard = (title, list, all) => `<div class="card"><div class="row"><h2>${esc(title)}</h2>${all ? '<button data-go="repairs">ดูทั้งหมด</button>' : ''}</div>${repairRows(list)}</div>`;

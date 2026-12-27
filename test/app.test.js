@@ -211,8 +211,8 @@ test('ลงนามตามลำดับ ข้ามขั้นหรื�
   assert.equal(app.run('undoStep', token, no).repair.steps[1].result, undefined);
   signAll(app, token, no);
   assert.equal(app.run('getAsset', token, asset.id).asset.status, 'ชำรุด');
-  assert.throws(() => app.run('workRepair', token, no, { done: 'yes' }), /บันทึกการซ่อม/);
-  assert.equal(app.run('workRepair', token, no, { done: 'yes', workNote: 'เติมน้ำยา', cost: '900' }).repair.status, 'ซ่อมเสร็จ');
+  assert.throws(() => app.run('workRepair', token, no, { done: 'yes' }), /การดำเนินการ/);
+  assert.equal(app.run('workRepair', token, no, { done: 'yes', doneBy: 'ช่าง', items: [{ action: 'เติมน้ำยา', result: 'ใช้งานได้', cost: '900' }] }).repair.status, 'ซ่อมเสร็จ');
   assert.equal(app.run('getAsset', token, asset.id).asset.status, 'ปกติ');
 });
 
@@ -255,7 +255,7 @@ test('ตั้งลำดับลงนามได้ มีผลกับ�
 test('บันทึกข้อความมีครั้งที่ซ่อมและค่าซ่อมสะสมของครุภัณฑ์เดิม', () => {
   const { app, token, no, input, teacher } = reported();
   signAll(app, token, no);
-  app.run('workRepair', token, no, { done: 'yes', workNote: 'ซ่อม', cost: '900' });
+  app.run('workRepair', token, no, { done: 'yes', doneBy: 'ช่าง', items: [{ action: 'ซ่อม', result: 'ใช้งานได้', cost: '900' }] });
   const next = app.run('submitRepair', teacher, input).no;
   const { stats } = app.run('getRepair', token, next);
   assert.deepEqual([stats.times, stats.cost], [2, 900]);
@@ -279,4 +279,30 @@ test('ผู้แจ้งต้องยืนยันอีเมลก่�
   assert.throws(() => app.run('staffVerifyCode', challenge, code, KEY), /รหัสไม่ถูกต้อง/);
   app.run('userVerifyCode', challenge, code);
   assert.throws(() => app.run('userVerifyCode', challenge, code), /รหัสไม่ถูกต้อง/);
+});
+
+test('รายงานผลซ่อม: ออกเลขเมื่อซ่อมเสร็จ ลงนามตามลำดับ และแก้งานไม่ได้หลังเริ่มลงนาม', () => {
+  const { app, token, no } = reported();
+  signAll(app, token, no);
+  const work = (result, extra) => app.run('workRepair', token, no, { done: 'yes', doneBy: 'ร้านสมมติ', items: [{ action: 'เปลี่ยนคอมเพรสเซอร์', result, cost: '6500' }], photos: [JPEG], ...extra });
+  assert.throws(() => app.run('signReport', token, no, 0, {}), /ยังไม่มีรายงาน/);
+  assert.throws(() => work('ใช้งานได้', { date: '2099-01-01' }), /วันที่แล้วเสร็จ/);
+  let { repair } = work('ใช้งานไม่ได้');
+  assert.match(repair.reportNo, /^อค\.04-2\/001\/\d{4}$/);
+  assert.deepEqual([repair.cost, repair.reportSteps.length, repair.afterFiles.length], ['6500', 4, 1]);
+  assert.equal(app.run('getAsset', token, repair.items[0].id).asset.status, 'ชำรุด');
+  assert.match(app.run('getRepairPhoto', token, no, repair.afterFiles[0]), /^data:image/);
+  // แก้ได้ก่อนลงนาม เลขรายงานคงเดิม
+  const first = repair.reportNo;
+  ({ repair } = work('ใช้งานได้'));
+  assert.equal(repair.reportNo, first);
+  assert.equal(app.run('getAsset', token, repair.items[0].id).asset.status, 'ปกติ');
+  assert.equal(app.run('staffLoad', token).repairs.find((r) => r.no === no).reportWaiting, 'เจ้าหน้าที่พัสดุ');
+  assert.throws(() => app.run('signReport', token, no, 1, {}), /ลำดับ/);
+  app.run('signReport', token, no, 0, { note: 'ทราบ' });
+  assert.throws(() => work('ใช้งานได้'), /เริ่มลงนามแล้ว/);
+  assert.equal(app.run('undoReport', token, no).repair.reportSteps[0].result, undefined);
+  work('ใช้งานได้');
+  [0, 1, 2, 3].forEach((i) => app.run('signReport', token, no, i, {}));
+  assert.equal(app.run('staffLoad', token).repairs.find((r) => r.no === no).reportWaiting, '');
 });

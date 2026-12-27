@@ -167,17 +167,6 @@ function items() {
   return list;
 }
 
-/** ย่อรูปเป็น JPEG กว้างหรือสูงไม่เกิน 1200 ก่อนส่ง */
-async function shrink(file) {
-  const image = await createImageBitmap(file).catch(() => { throw new Error('เปิดรูป ' + file.name + ' ไม่ได้'); });
-  const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(image.width * scale);
-  canvas.height = Math.round(image.height * scale);
-  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL('image/jpeg', 0.8);
-}
-
 form.elements.kind.onchange = form.elements.buildingId.onchange = () => busy(null, async () => fillRooms());
 form.elements.room.onchange = () => busy(null, fillAssets);
 form.onsubmit = (event) => {

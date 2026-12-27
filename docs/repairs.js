@@ -2,6 +2,8 @@
 const KIND = { asset: { code: 'อค.04-1', area: 'พัสดุ', label: 'ครุภัณฑ์', group: 'กลุ่มบริหารงบประมาณ', unit: 'งานพัสดุ' }, building: { code: 'อค.05-1', area: 'อาคารสถานที่', label: 'อาคารสถานที่', group: 'กลุ่มบริหารทั่วไป', unit: 'งานอาคารสถานที่' } };
 const OPEN = ['รอเสนอ', 'รอลงนาม'];
 const PENDING = [...OPEN, 'อนุมัติแล้ว', 'กำลังซ่อม'];
+const REPORT_CODE = { asset: 'อค.04-2', building: 'อค.05-2' };
+const isPending = (r) => PENDING.includes(r.status) || !!r.reportWaiting; // รายงานผลยังไม่ครบก็ยังไม่จบงาน
 let repairFilter = 'pending';
 let allAreas = false;
 
@@ -15,10 +17,10 @@ const repairRows = (list) => '<div class="stack">' + table(['เลขที่'
   <td class="nowrap"><button class="link" data-repair="${esc(r.no)}">${esc(r.no)}</button><br><span class="mute">${esc(thaiDate(r.createdAt))}</span></td>
   <td>${esc(place(r))}<br><span class="mute">${esc(r.name)}</span></td>
   <td>${r.urgency === 'เร่งด่วน' ? '<span class="tag bad">เร่งด่วน</span> ' : ''}${esc(r.detail)}</td>
-  <td>${repairTag(r.status)}${OPEN.includes(r.status) && r.waiting ? `<br><span class="mute">รอ ${esc(r.waiting)}</span>` : ''}</td></tr>`)) + '</div>';
+  <td>${repairTag(r.status)}${OPEN.includes(r.status) && r.waiting ? `<br><span class="mute">รอ ${esc(r.waiting)}</span>` : ''}${r.reportWaiting ? `<br><span class="mute">รายงานผลรอ ${esc(r.reportWaiting)}</span>` : ''}</td></tr>`)) + '</div>';
 
 VIEWS.repairs = () => {
-  const list = queue(repairFilter === 'pending' ? db.repairs.filter((r) => PENDING.includes(r.status)) : db.repairs);
+  const list = queue(repairFilter === 'pending' ? db.repairs.filter(isPending) : db.repairs);
   $('#view').innerHTML = `<div class="card"><div class="row"><h1>งานซ่อมแซม</h1><div>
       ${[['pending', 'ยังไม่เสร็จ'], ['all', 'ทั้งหมด']].map(([k, t]) => `<button data-filter="${k}" class="${repairFilter === k ? 'primary' : ''}">${t}</button>`).join(' ')}</div></div>
       ${oneArea() ? `<p>${[['', 'สาย' + db.me.area], ['1', 'ทุกสาย']].map(([k, t]) => `<button data-areas="${k}" class="${allAreas === !!k ? 'primary' : ''}">${esc(t)}</button>`).join(' ')}</p>` : ''}</div>
@@ -61,11 +63,35 @@ function flow({ repair: r, canEdit, canWork }, form) {
 
   const working = ['อนุมัติแล้ว', 'กำลังซ่อม'].includes(r.status);
   const done = r.status === 'ซ่อมเสร็จ';
+  const editable = canWork && (working || (done && !r.reportSteps.some((x) => x.result)));
+  const results = done || r.status === 'กำลังซ่อม' ? `<ul class="plain">${r.items.map((x) => `<li><b>${esc(itemName(r, x))}</b> ${esc(x.action || '')}${x.result ? ' · ' + esc(x.result) : ''}${x.cost ? ' · ' + esc(baht(x.cost)) : ''}</li>`).join('')}</ul>` : '';
   const work = flowStep(done ? 'done' : working ? 'now' : 'todo', r.steps.length + 1, working, 'ดำเนินการซ่อม',
     done ? 'ซ่อมเสร็จ ' + thaiDate(r.doneAt) : working ? r.status : open ? 'รออนุมัติ' : 'ไม่ได้ดำเนินการ',
-    factList([['บันทึกการซ่อม', r.workNote], ['ค่าใช้จ่ายจริง', baht(r.cost)]]) + (canWork && working ? form('workRepair', `
-      ${select('done', 'สถานะงาน', [['no', 'กำลังซ่อม'], ['yes', 'ซ่อมเสร็จ']], 'no')}${input('workNote', 'บันทึกการซ่อม', r.workNote)}${input('cost', 'ค่าใช้จ่ายจริง (บาท)', r.cost, 'inputmode="decimal"')}`, 'บันทึกงาน') : '<p class="mute">บันทึกได้หลังอนุมัติแล้ว</p>'.repeat(working || done ? 0 : 1)));
-  return signing.join('') + work;
+    results + factList([['ดำเนินการโดย', r.doneBy], ['ค่าใช้จ่ายรวม', baht(r.cost)], ['หมายเหตุ', r.workNote]])
+      + (editable ? (done ? `<details><summary>แก้ไขผลการซ่อม</summary>${workForm(r, form)}</details>` : workForm(r, form)) : done ? '' : '<p class="mute">บันทึกได้หลังอนุมัติแล้ว</p>'.repeat(working ? 0 : 1)));
+  return signing.join('') + work + reportFlow(r, canEdit, form);
+}
+
+const itemName = (r, x) => (r.kind === 'building' ? x.name + ' ' + x.point : x.name);
+
+function workForm(r, form) {
+  const items = r.items.map((x, i) => `<fieldset class="work" data-item="${i}"><legend>${i + 1}. ${esc(itemName(r, x))}</legend>
+    <p class="mute">${esc(x.symptom)}</p>${input('action', 'การดำเนินการ', x.action)}${select('result', 'ผล', ['ใช้งานได้', 'ใช้งานไม่ได้'], x.result || 'ใช้งานได้')}${input('cost', 'ค่าใช้จ่าย (บาท)', x.cost, 'inputmode="decimal"')}</fieldset>`).join('');
+  return form('workRepair', `${select('done', 'สถานะงาน', [['no', 'กำลังซ่อม'], ['yes', 'ซ่อมเสร็จ']], r.status === 'ซ่อมเสร็จ' ? 'yes' : 'no')}${items}
+    ${input('doneBy', 'ดำเนินการโดย (ช่างหรือร้าน)', r.doneBy)}${input('date', 'แล้วเสร็จวันที่', r.doneAt || today(), 'type="date"')}${input('workNote', 'หมายเหตุ', r.workNote)}
+    <label>รูปหลังซ่อม (ไม่เกิน 3 รูป)<input name="photos" type="file" accept="image/*" multiple></label>`, 'บันทึกงาน');
+}
+
+/** ลำดับลงนามรายงานผล มีหลังบันทึกว่าซ่อมเสร็จ */
+function reportFlow(r, canEdit, form) {
+  if (r.status !== 'ซ่อมเสร็จ' || !r.reportNo) return '';
+  const next = r.reportSteps.findIndex((s) => !s.result);
+  const last = r.reportSteps.filter((s) => s.result).length - 1;
+  return `<li class="part"><h3>รายงานผล ${esc(r.reportNo)}</h3><button type="button" class="primary" data-memo="report">ดูและพิมพ์รายงาน ${REPORT_CODE[r.kind]}</button></li>` + r.reportSteps.map((s, i) => flowStep(
+    s.result ? 'done' : i === next ? 'now' : 'todo', i + 1, i === next, s.role, s.result ? 'ทราบแล้ว ' + thaiDate(s.date) : i === next ? 'รอขั้นนี้' : 'รอขั้นก่อนหน้า',
+    factList([['ผู้ลงนาม', s.name], ['ความเห็น', s.note], ['บันทึกผลโดย', s.by && personName(s.by)]])
+      + (i === next && canEdit ? form('signReport', `<input type="hidden" name="index" value="${i}">${input('date', 'วันที่ลงนามบนกระดาษ', today(), 'type="date" required')}${input('note', 'ความเห็นของผู้ลงนาม', '')}`, 'บันทึกว่าทราบแล้ว') : '')
+      + (i === last && canEdit ? '<p><button class="link danger" data-undoreport>ยกเลิกผลขั้นนี้ (กดผิด)</button></p>' : ''))).join('');
 }
 
 VIEWS.repair = () => {
@@ -98,17 +124,66 @@ async function loadPhotos(r) {
 const today = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
 
 /** บันทึกข้อความ A4 ตามแบบที่ออกแบบ: เว้นช่องลงนามไว้เซ็นจริง ไม่ประทับลายเซ็น */
+const dots = (n) => '.'.repeat(n);
+const memoLine = (label, value) => `<span class="lb">${label}</span><span class="fill">${esc(value)}</span>`;
+const memoTitle = (s) => (s.title === 'ผู้อำนวยการโรงเรียน' ? 'ผู้อำนวยการโรงเรียนบางพลีราษฎร์บำรุง' : s.title || s.role);
+const memoSign = (name, position) => `<div class="sg">ลงชื่อ ${dots(47)}<br>(${name ? esc(name) : dots(46)})<br>${esc(position)}</div>`;
+const memoBox = (on) => `<span class="box">${on ? '✓' : ''}</span>`;
+const memoWhere = (r) => {
+  const floor = (db.rooms.find((x) => x.buildingId === r.buildingId && x.number === r.room) || {}).floor;
+  return buildingName(r.buildingId) + (floor ? ' ชั้น ' + floor : '') + (r.room ? ' ห้อง ' + r.room : '');
+};
+
+function memoHead(code, group, no, date, subject) {
+  return `<div class="mh"><img src="garuda.png" alt="ตราครุฑ"><h1>บันทึกข้อความ</h1><b>${code}</b></div>
+      <div class="ln">${memoLine('<b>ส่วนราชการ</b>', group + ' โรงเรียนบางพลีราษฎร์บำรุง')}</div>
+      <div class="ln">${memoLine('<b>ที่</b>', no)}${memoLine('<b>วันที่</b>', thaiDate(date))}</div>
+      <div class="ln">${memoLine('<b>เรื่อง</b>', subject)}</div>
+      <hr>
+      <div><b>เรียน</b> ผู้อำนวยการโรงเรียนบางพลีราษฎร์บำรุง</div>`;
+}
+
+/** QR ท้ายบันทึก เจ้าหน้าที่สแกนเพื่อเปิดงาน */
+function memoFoot(r, no) {
+  const qr = qrcode(0, 'M');
+  qr.addData(new URL('staff.html#repair=' + encodeURIComponent(r.no), location.href).href);
+  qr.make();
+  return `<div class="foot"><div>รหัสบันทึกข้อความ<br><b>${esc(no)}</b><br>เจ้าหน้าที่สแกนเพื่อเปิดงาน</div><div class="qr" role="img" aria-label="QR เปิดงาน ${esc(r.no)}">${qr.createSvgTag({ cellSize: 2, margin: 0, scalable: true })}</div></div>`;
+}
+
+/** รายงานผลการซ่อม อค.04-2 / อค.05-2 ตามแบบ MemoResult แสดงเฉพาะส่วนที่มีข้อมูล */
+function reportHtml(r) {
+  const k = KIND[r.kind];
+  const code = REPORT_CODE[r.kind];
+  const money = (n) => Number(n).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+  const rows = r.items.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(itemName(r, x))}</td><td>${esc(x.action)}</td><td class="mid">${esc(x.result)}</td><td class="mid">${x.cost ? money(x.cost) : ''}</td></tr>`).join('');
+  const cell = (s, i) => {
+    const last = i === r.reportSteps.length - 1;
+    return `<div class="cell"><b>${last ? 'ความเห็นของ' : 'ความเห็น'}${esc(s.role)}</b><div>${memoBox()}ทราบ<br>ความเห็น ${dots(42)}</div>${memoSign(s.name, memoTitle(s))}</div>`;
+  };
+  return `
+    <div class="sheet report">
+      ${memoHead(code, k.group, r.reportNo, r.reportAt, 'รายงานผลการซ่อมแซม' + k.label)}
+      <div class="just">ตามบันทึกข้อความที่ ${esc(r.no)} ซึ่งได้รับอนุมัติให้ซ่อมแซมนั้น บัดนี้ได้ดำเนินการแล้ว ดังนี้</div>
+      <table class="results"><thead><tr><th>ที่</th><th>รายการ</th><th>การดำเนินการ</th><th>ผล</th><th>ค่าใช้จ่าย (บาท)</th></tr></thead><tbody>${rows}${r.cost ? `<tr><td></td><td>รวม</td><td></td><td></td><td class="mid"><b>${money(r.cost)}</b></td></tr>` : ''}</tbody></table>
+      <div class="ln">${memoLine('ดำเนินการโดย', r.doneBy)}${memoLine('แล้วเสร็จวันที่', thaiDate(r.doneAt))}</div>
+      <div id="pictures" hidden><b>ภาพประกอบ</b><div class="shots"></div></div>
+      <div class="indent">จึงเรียนมาเพื่อโปรดทราบ</div>
+      <div class="own">${memoSign(r.name, 'ผู้แจ้ง')}</div>
+      <div class="opinions">${r.reportSteps.map(cell).join('')}</div>
+      ${memoFoot(r, r.reportNo)}
+    </div>`;
+}
+
 function memoHtml(r, stats) {
   const k = KIND[r.kind];
-  const dots = (n) => '.'.repeat(n);
   const money = (n) => Number(n).toLocaleString('th-TH', { maximumFractionDigits: 2 });
   const asset = r.kind === 'asset';
-  const floor = (db.rooms.find((x) => x.buildingId === r.buildingId && x.number === r.room) || {}).floor;
-  const where = buildingName(r.buildingId) + (floor ? ' ชั้น ' + floor : '') + (r.room ? ' ห้อง ' + r.room : '');
-  const line = (label, value) => `<span class="lb">${label}</span><span class="fill">${esc(value)}</span>`;
-  const box = (on) => `<span class="box">${on ? '✓' : ''}</span>`;
-  const title = (s) => (s.title === 'ผู้อำนวยการโรงเรียน' ? 'ผู้อำนวยการโรงเรียนบางพลีราษฎร์บำรุง' : s.title || s.role);
-  const sign = (name, position) => `<div class="sg">ลงชื่อ ${dots(47)}<br>(${name ? esc(name) : dots(46)})<br>${esc(position)}</div>`;
+  const where = memoWhere(r);
+  const line = memoLine;
+  const box = memoBox;
+  const title = memoTitle;
+  const sign = memoSign;
   const steps = r.steps.slice(1);
   const cell = (s, i) => {
     const last = i === steps.length - 1;
@@ -120,17 +195,9 @@ function memoHtml(r, stats) {
     return `<div class="cell"><b>${last ? 'ความเห็นชอบของ' : 'ความเห็น'}${esc(s.role)}</b><div>${body}</div>${sign(s.name, title(s))}</div>`;
   };
   const rows = r.items.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(asset ? x.code : x.point)}</td><td>${esc(x.symptom)}</td></tr>`).join('');
-  const qr = qrcode(0, 'M');
-  qr.addData(new URL('staff.html#repair=' + encodeURIComponent(r.no), location.href).href);
-  qr.make();
   return `
     <div class="sheet">
-      <div class="mh"><img src="garuda.png" alt="ตราครุฑ"><h1>บันทึกข้อความ</h1><b>${k.code}</b></div>
-      <div class="ln">${line('<b>ส่วนราชการ</b>', k.group + ' โรงเรียนบางพลีราษฎร์บำรุง')}</div>
-      <div class="ln">${line('<b>ที่</b>', r.no)}${line('<b>วันที่</b>', thaiDate(r.createdAt))}</div>
-      <div class="ln">${line('<b>เรื่อง</b>', 'ขออนุมัติซ่อมแซม' + k.label)}</div>
-      <hr>
-      <div><b>เรียน</b> ผู้อำนวยการโรงเรียนบางพลีราษฎร์บำรุง</div>
+      ${memoHead(k.code, k.group, r.no, r.createdAt, 'ขออนุมัติซ่อมแซม' + k.label)}
       ${r.files.length ? '<div><b>สิ่งที่ส่งมาด้วย</b> ภาพถ่ายความเสียหาย จำนวน 1 แผ่น</div>' : ''}
       <div class="ln first">${line('ข้าพเจ้า', r.name)}${line('ตำแหน่ง', r.position)}</div>
       <div class="ln">${line('สังกัด', r.department)}${line('ติดต่อ', r.phone)}</div>
@@ -139,21 +206,39 @@ function memoHtml(r, stats) {
       <div class="indent">จึงเรียนมาเพื่อโปรดพิจารณา</div>
       <div class="own">${sign(r.name, 'ผู้แจ้งซ่อม')}</div>
       <div class="opinions">${steps.map(cell).join('')}</div>
-      <div class="foot"><div>รหัสบันทึกข้อความ<br><b>${esc(r.no)}</b><br>เจ้าหน้าที่สแกนเพื่อเปิดงาน</div><div class="qr" role="img" aria-label="QR เปิดงาน ${esc(r.no)}">${qr.createSvgTag({ cellSize: 2, margin: 0, scalable: true })}</div></div>
+      ${memoFoot(r, r.no)}
     </div>
     ${r.files.length ? '<div class="sheet"><p><b>สิ่งที่ส่งมาด้วย</b> ภาพถ่ายความเสียหาย ' + esc(r.no) + '</p><div id="attach"></div></div>' : ''}`;
 }
 
 VIEWS.memo = () => {
   const { repair: r, canEdit } = page.data;
+  const report = page.report;
   $('#view').innerHTML = `<div class="card row noprint"><button data-repair="${esc(r.no)}">กลับ</button><button class="primary" data-print>${canEdit ? 'พิมพ์เพื่อเสนอลงนาม' : 'พิมพ์'}</button></div>
-    <div class="paper">${memoHtml(r, page.data.stats)}</div>`;
+    <div class="paper">${report ? reportHtml(r) : memoHtml(r, page.data.stats)}</div>`;
   const sheet = $('.sheet');
-  document.fonts.ready.then(() => { if (sheet.offsetHeight > 1125) sheet.classList.add('tight'); });
-  if (!r.files.length) return;
-  Promise.all(r.files.map((id) => call_('getRepairPhoto', r.no, id))).then((urls) => {
-    if ($('#attach')) $('#attach').innerHTML = urls.map((u) => `<img src="${esc(u)}" alt="ภาพถ่ายความชำรุด">`).join('');
-  }).catch((e) => message(e.message, true));
+  const fit = () => document.fonts.ready.then(() => { if (sheet.offsetHeight > 1125) sheet.classList.add('tight'); });
+  fit();
+  const fetch_ = (ids) => Promise.all(ids.map((id) => call_('getRepairPhoto', r.no, id)));
+  const img = (url, caption) => `<figure><img src="${esc(url)}" alt="${caption}">${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>`;
+  if (report) {
+    // ก่อนและหลังซ่อมอย่างละไม่เกิน 2 รูป ให้อยู่ในหน้าเดียว
+    Promise.all([fetch_(r.files.slice(0, 2)), fetch_(r.afterFiles.slice(0, 2))]).then(([before, after]) => {
+      if (!sheet.isConnected || (!before.length && !after.length)) return;
+      const shots = [];
+      for (let i = 0; i < 2; i++) {
+        if (before[i]) shots.push(img(before[i], 'ก่อนซ่อม (' + (i + 1) + ')'));
+        if (after[i]) shots.push(img(after[i], 'หลังซ่อม (' + (i + 1) + ')'));
+      }
+      $('#pictures').hidden = false;
+      $('.shots').innerHTML = shots.join('');
+      fit();
+    }).catch((e) => message(e.message, true));
+  } else if (r.files.length) {
+    fetch_(r.files).then((urls) => {
+      if ($('#attach')) $('#attach').innerHTML = urls.map((u) => `<img src="${esc(u)}" alt="ภาพถ่ายความชำรุด">`).join('');
+    }).catch((e) => message(e.message, true));
+  }
 };
 
 // ---------- ตั้งค่าลำดับลงนาม ----------
@@ -175,13 +260,18 @@ function repairClick(b, d) {
   if (d.filter) { repairFilter = d.filter; go(page); return true; }
   if ('areas' in d) { allAreas = !!d.areas; go(page); return true; }
   if (d.repair) { busy(b, async () => go({ name: 'repair', data: await call_('getRepair', d.repair) })); return true; }
-  if ('memo' in d) { go({ name: 'memo', data: page.data }); return true; }
+  if ('memo' in d) { go({ name: 'memo', data: page.data, report: d.memo === 'report' }); return true; }
   if ('print' in d) {
     busy(b, async () => {
       const r = page.data.repair;
-      if (page.data.canEdit && OPEN.includes(r.status)) { page.data = await call_('markPrinted', r.no); db = await call_('staffLoad'); }
+      if (!page.report && page.data.canEdit && OPEN.includes(r.status)) { page.data = await call_('markPrinted', r.no); db = await call_('staffLoad'); }
       window.print();
     });
+    return true;
+  }
+  if ('undoreport' in d) {
+    if (!d.armed) { d.armed = '1'; b.textContent = 'กดอีกครั้งเพื่อยืนยัน'; return true; }
+    busy(b, async () => { const data = await call_('undoReport', page.data.repair.no); db = await call_('staffLoad'); go({ name: 'repair', data }); });
     return true;
   }
   if ('undo' in d) {
@@ -207,8 +297,15 @@ function repairSubmit(form, f, button) {
   }
   const { no, action } = form.dataset;
   if (!no) return false;
-  const args = action === 'signStep' ? [f.index, f] : action === 'cancelRepair' ? [f.reason] : [f];
   busy(button, async () => {
+    if (action === 'workRepair') {
+      f.items = [...form.querySelectorAll('[data-item]')].map((box) => Object.fromEntries([...box.querySelectorAll('[name]')].map((x) => [x.name, x.value.trim()])));
+      const files = [...form.elements.photos.files];
+      if (files.length > 3) throw new Error('แนบรูปได้ไม่เกิน 3 รูป');
+      f.photos = await Promise.all(files.map(shrink));
+      ['action', 'result', 'cost'].forEach((k) => delete f[k]);
+    }
+    const args = action === 'signStep' || action === 'signReport' ? [f.index, f] : action === 'cancelRepair' ? [f.reason] : [f];
     const data = await call_(action, no, ...args);
     db = await call_('staffLoad');
     go({ name: 'repair', data });

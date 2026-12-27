@@ -81,10 +81,15 @@ function photoBytes_(url) {
 
 /** เลขที่ อค.04-1/001/ปีงบประมาณ เริ่มใหม่ทุก 1 ต.ค. ต้องเรียกภายใน withLock_ */
 function nextRepairNo_(kind, all) {
-  const prefix = KIND[kind].code + '/';
+  return nextNo_(KIND[kind].code, all.map((r) => r.no));
+}
+
+/** เลขถัดไปของรหัสเอกสารในปีงบประมาณนี้ จากเลขที่ออกไปแล้ว */
+function nextNo_(code, used) {
+  const prefix = code + '/';
   const suffix = '/' + fiscalYear_();
-  const last = all.filter((r) => r.no.indexOf(prefix) === 0 && r.no.slice(-suffix.length) === suffix)
-    .reduce((max, r) => Math.max(max, Number(r.no.split('/')[1]) || 0), 0);
+  const last = used.filter((no) => no && no.indexOf(prefix) === 0 && no.slice(-suffix.length) === suffix)
+    .reduce((max, no) => Math.max(max, Number(no.split('/')[1]) || 0), 0);
   return prefix + String(last + 1).padStart(3, '0') + suffix;
 }
 
@@ -166,7 +171,8 @@ function getMyRepairs_(token) {
 // ---------- เจ้าหน้าที่ ----------
 
 function repairView_(r) {
-  return Object.assign(clean_(r), { items: json_(r.items, []), files: json_(r.files, []), steps: json_(r.steps, []) });
+  return Object.assign(clean_(r), { items: json_(r.items, []), files: json_(r.files, []), steps: json_(r.steps, []),
+    afterFiles: json_(r.afterFiles, []), reportSteps: json_(r.reportSteps, []) });
 }
 
 /** ผู้รับผิดชอบเห็นเฉพาะอาคารหรือห้องที่ได้รับมอบหมายและที่ตนแจ้ง คนอื่นในรายชื่อเห็นทั้งหมด */
@@ -203,7 +209,7 @@ function repairStats_(r) {
 
 function getRepairPhoto_(token, no, id) {
   const r = findRepair_(requireStaff_(token), no);
-  if (json_(r.files, []).indexOf(String(id)) < 0) throw userError_('ไม่พบรูป');
+  if (json_(r.files, []).concat(json_(r.afterFiles, [])).indexOf(String(id)) < 0) throw userError_('ไม่พบรูป');
   return 'data:image/jpeg;base64,' + Utilities.base64Encode(DriveApp.getFileById(String(id)).getBlob().getBytes());
 }
 
@@ -257,7 +263,7 @@ function signStep_(token, no, index, input) {
     Object.assign(steps[next], { result: input.result, date: date, note: text_(input.note, 'หมายเหตุ', 300, !approve), by: me.email });
     r.steps = JSON.stringify(steps);
     r.status = !approve ? REPAIR.REJECTED : next === steps.length - 1 ? REPAIR.APPROVED : REPAIR.SIGNING;
-    if (r.status === REPAIR.APPROVED) setAssetStatus_(r, me.email, 'ชำรุด', 'อนุมัติซ่อม');
+    if (r.status === REPAIR.APPROVED) setAssetStatus_(r, me.email, () => 'ชำรุด', 'อนุมัติซ่อม');
     return [approve ? 'ลงนามแล้ว' : 'ไม่อนุมัติ', steps[next].role + ' ' + date + (steps[next].note ? ' · ' + steps[next].note : '')];
   });
 }
@@ -284,25 +290,13 @@ function cancelRepair_(token, no, reason) {
   });
 }
 
-function setAssetStatus_(r, who, status, action) {
-  const ids = json_(r.items, []).map((a) => a.id);
-  read_('assets').filter((a) => ids.indexOf(a.id) >= 0 && a.status !== status && a.status !== 'จำหน่ายแล้ว').forEach((a) => {
+function setAssetStatus_(r, who, statusOf, action) {
+  const items = json_(r.items, []);
+  read_('assets').forEach((a) => {
+    const item = items.find((x) => x.id === a.id);
+    const status = item && statusOf(item);
+    if (!item || a.status === status || a.status === 'จำหน่ายแล้ว') return;
     update_('assets', Object.assign(a, { status: status }));
     log_(a.id, who, action, r.no + ' สภาพ ' + status);
-  });
-}
-
-/** ช่างหรือเจ้าหน้าที่บันทึกงาน: เริ่มซ่อม หรือ ซ่อมเสร็จ */
-function workRepair_(token, no, input) {
-  return updateRepair_(token, no, canWork_, (r, me) => {
-    if (r.status !== REPAIR.APPROVED && r.status !== REPAIR.WORKING) throw userError_('บันทึกงานได้หลังอนุมัติแล้ว');
-    r.workNote = text_(input.workNote, 'บันทึกการซ่อม', 1000, input.done === 'yes');
-    r.cost = number_(input.cost, 'ค่าใช้จ่ายจริง');
-    r.status = input.done === 'yes' ? REPAIR.DONE : REPAIR.WORKING;
-    if (r.status === REPAIR.DONE) {
-      r.doneAt = now_();
-      setAssetStatus_(r, me.email, 'ปกติ', 'ซ่อมเสร็จ');
-    }
-    return [r.status, r.workNote];
   });
 }

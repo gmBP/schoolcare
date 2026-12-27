@@ -73,6 +73,17 @@ function message(text, bad) {
   if (text) m.scrollIntoView({ block: 'center' });
 }
 
+/** ย่อรูปเป็น JPEG กว้างหรือสูงไม่เกิน 1200 ก่อนส่ง */
+async function shrink(file) {
+  const image = await createImageBitmap(file).catch(() => { throw new Error('เปิดรูป ' + file.name + ' ไม่ได้'); });
+  const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(image.width * scale);
+  canvas.height = Math.round(image.height * scale);
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.8);
+}
+
 const store = {
   get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } },
   set(key, value) { try { if (value) localStorage.setItem(key, JSON.stringify(value)); else localStorage.removeItem(key); } catch (e) { /* เก็บในเครื่องไม่ได้ ใช้ได้จนกว่าจะปิดหน้า */ } },

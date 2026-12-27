@@ -18,7 +18,8 @@ const TABLES = {
   repairs: ['แจ้งซ่อม', [['no', 'เลขที่'], ['createdAt', 'วันที่แจ้ง'], ['updatedAt', 'แก้ไขล่าสุด'], ['kind', 'ชนิด'], ['status', 'สถานะ'],
     ['email', 'อีเมล'], ['name', 'ชื่อ-สกุล'], ['position', 'ตำแหน่ง'], ['department', 'สังกัด'], ['phone', 'เบอร์ติดต่อ'], ['buildingId', 'รหัสอาคาร'], ['room', 'ห้อง'],
     ['category', 'หมวดหรือชื่อของ'], ['items', 'รายการที่แจ้ง'], ['detail', 'อาการ'], ['urgency', 'ความเร่งด่วน'], ['files', 'รูปถ่าย'], ['method', 'วิธีดำเนินการ'],
-    ['estimate', 'ประมาณการ'], ['opinion', 'สาเหตุ'], ['steps', 'ลำดับลงนาม'], ['printedAt', 'พิมพ์บันทึกเมื่อ'], ['workNote', 'บันทึกการซ่อม'], ['cost', 'ค่าใช้จ่ายจริง'], ['doneAt', 'ซ่อมเสร็จเมื่อ']]],
+    ['estimate', 'ประมาณการ'], ['opinion', 'สาเหตุ'], ['steps', 'ลำดับลงนาม'], ['printedAt', 'พิมพ์บันทึกเมื่อ'], ['workNote', 'บันทึกการซ่อม'], ['cost', 'ค่าใช้จ่ายจริง'], ['doneAt', 'ซ่อมเสร็จเมื่อ'],
+    ['doneBy', 'ผู้ดำเนินการ'], ['afterFiles', 'รูปหลังซ่อม'], ['reportNo', 'เลขที่รายงานผล'], ['reportAt', 'วันที่รายงานผล'], ['reportSteps', 'ลำดับลงนามรายงาน']]],
   signers: ['ผู้ลงนาม', [['kind', 'ชนิด'], ['order', 'ลำดับ'], ['role', 'ขั้น'], ['name', 'ชื่อ-สกุล'], ['title', 'ตำแหน่ง']]],
   history: ['ประวัติ', [['at', 'เวลา'], ['ref', 'อ้างอิง'], ['who', 'ผู้ทำรายการ'], ['action', 'รายการ'], ['detail', 'รายละเอียด']]],
 };
@@ -42,8 +43,18 @@ function setup() {
 
 function addSheet_(book, key) {
   const [name, columns] = TABLES[key];
-  if (book.getSheetByName(name)) return;
-  const sheet = book.insertSheet(name);
+  let sheet = book.getSheetByName(name);
+  if (sheet) {
+    // ระบบรุ่นใหม่มีคอลัมน์เพิ่มต่อท้าย เติมหัวคอลัมน์ให้เมื่อรัน setup ซ้ำ โดยไม่แตะข้อมูลเดิม
+    const header = sheet.getRange(1, 1, 1, columns.length).getDisplayValues()[0];
+    const have = header.filter(String).length;
+    if (have < columns.length && header.slice(0, have).join('|') === columns.slice(0, have).map((c) => c[1]).join('|')) {
+      const added = columns.slice(have).map((c) => c[1]);
+      sheet.getRange(1, have + 1, 1, added.length).setNumberFormat('@').setValues([added]).setFontWeight('bold');
+    }
+    return;
+  }
+  sheet = book.insertSheet(name);
   sheet.getRange(1, 1, 1, columns.length).setNumberFormat('@').setValues([columns.map((c) => c[1])]).setFontWeight('bold');
   sheet.setFrozenRows(1);
 }
