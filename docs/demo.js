@@ -143,8 +143,8 @@ const TABLES = {
   repairs: ['แจ้งซ่อม', [['no', 'เลขที่'], ['createdAt', 'วันที่แจ้ง'], ['updatedAt', 'แก้ไขล่าสุด'], ['kind', 'ชนิด'], ['status', 'สถานะ'],
     ['email', 'อีเมล'], ['name', 'ชื่อ-สกุล'], ['position', 'ตำแหน่ง'], ['department', 'สังกัด'], ['phone', 'เบอร์ติดต่อ'], ['buildingId', 'รหัสอาคาร'], ['room', 'ห้อง'],
     ['category', 'หมวดหรือชื่อของ'], ['items', 'รายการที่แจ้ง'], ['detail', 'อาการ'], ['urgency', 'ความเร่งด่วน'], ['files', 'รูปถ่าย'], ['method', 'วิธีดำเนินการ'],
-    ['estimate', 'ประมาณการ'], ['opinion', 'สาเหตุ'], ['steps', 'ลำดับลงนาม'], ['printedAt', 'พิมพ์บันทึกเมื่อ'], ['workNote', 'บันทึกการซ่อม'], ['cost', 'ค่าใช้จ่ายจริง'], ['doneAt', 'ซ่อมเสร็จเมื่อ'],
-    ['doneBy', 'ผู้ดำเนินการ'], ['afterFiles', 'รูปหลังซ่อม'], ['reportNo', 'เลขที่รายงานผล'], ['reportAt', 'วันที่รายงานผล'], ['reportSteps', 'ลำดับลงนามรายงาน']]],
+    ['estimate', 'ประมาณการ'], ['opinion', 'รายละเอียดที่เสนอ'], ['steps', 'ลำดับลงนาม'], ['printedAt', 'พิมพ์บันทึกเมื่อ'], ['workNote', 'บันทึกการซ่อม'], ['cost', 'ค่าใช้จ่ายจริง'], ['doneAt', 'ซ่อมเสร็จเมื่อ'],
+    ['doneBy', 'ผู้ดำเนินการ'], ['afterFiles', 'รูปหลังซ่อม'], ['reportNo', 'เลขที่รายงานผล'], ['reportAt', 'วันที่รายงานผล'], ['reportSteps', 'ลำดับลงนามรายงาน'], ['assignee', 'ช่างที่มอบหมาย']]],
   signers: ['ผู้ลงนาม', [['kind', 'ชนิด'], ['order', 'ลำดับ'], ['role', 'ขั้น'], ['name', 'ชื่อ-สกุล'], ['title', 'ตำแหน่ง']]],
   history: ['ประวัติ', [['at', 'เวลา'], ['ref', 'อ้างอิง'], ['who', 'ผู้ทำรายการ'], ['action', 'รายการ'], ['detail', 'รายละเอียด']]],
 };
@@ -750,7 +750,7 @@ function moveAsset_(token, input) {
 const KIND = { asset: { code: 'อค.04.1', area: 'พัสดุ', label: 'ครุภัณฑ์' }, building: { code: 'อค.04.2', area: 'อาคารสถานที่', label: 'อาคารสถานที่' } };
 const REPAIR = { NEW: 'รอเสนอ', SIGNING: 'รอลงนาม', APPROVED: 'อนุมัติแล้ว', WORKING: 'กำลังซ่อม', DONE: 'ซ่อมเสร็จ', REJECTED: 'ไม่อนุมัติ', CANCELLED: 'ยกเลิก' };
 const CATEGORIES = ['ประตู หน้าต่าง', 'พื้น กระเบื้อง', 'ผนัง ฝ้าเพดาน', 'หลังคา', 'ไฟฟ้า', 'ประปา สุขาภิบาล', 'อื่น ๆ'];
-const METHODS = ['ช่างของโรงเรียนซ่อม', 'จัดซื้อวัสดุมาซ่อม', 'จ้างเหมาซ่อม'];
+const METHODS = ['ช่างของโรงเรียนซ่อม', 'จัดซื้อวัสดุมาซ่อม', 'จ้างเหมาซ่อม', 'เสนอจำหน่าย (ไม่คุ้มซ่อม)'];
 const URGENCY = ['ปกติ', 'เร่งด่วน'];
 const MAX_PHOTOS = 3;
 const MAX_PHOTO_CHARS = 1500000;
@@ -976,14 +976,16 @@ function updateRepair_(token, no, allowed, change) {
 const editRight_ = (me, kind) => canEdit_(me, KIND[kind].area);
 const isOpen_ = (r) => r.status === REPAIR.NEW || r.status === REPAIR.SIGNING;
 
-/** ความเห็นเจ้าหน้าที่ที่จะพิมพ์ในบันทึก */
+/** การมอบหมายหรือวิธีซ่อมที่เจ้าหน้าที่เสนอต่อหัวหน้า พิมพ์ในบันทึกแจ้งซ่อม */
 function planRepair_(token, no, input) {
   return updateRepair_(token, no, editRight_, (r) => {
     if (!isOpen_(r)) throw userError_('รายการนี้ลงนามครบหรือปิดแล้ว แก้ไม่ได้');
     r.method = oneOf_(input.method, METHODS, 'วิธีดำเนินการ');
+    if (r.kind !== 'asset' && r.method === METHODS[3]) throw userError_('เสนอจำหน่ายใช้กับครุภัณฑ์เท่านั้น');
+    r.assignee = r.method === METHODS[0] ? text_(input.assignee, 'ช่างที่มอบหมาย', 100) : '';
     r.estimate = number_(input.estimate, 'ประมาณการค่าใช้จ่าย');
-    r.opinion = text_(input.opinion, 'สาเหตุ', 300);
-    return ['บันทึกความเห็น', r.method + (r.estimate ? ' ประมาณ ' + r.estimate + ' บาท' : '')];
+    r.opinion = text_(input.opinion, 'รายละเอียดเพิ่มเติม', 300);
+    return ['บันทึกวิธีซ่อม', r.method + (r.assignee ? ' · ' + r.assignee : '') + (r.estimate ? ' ประมาณ ' + r.estimate + ' บาท' : '')];
   });
 }
 

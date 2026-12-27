@@ -48,12 +48,12 @@ function flow({ repair: r, canEdit, canWork }, form) {
     const officer = i === 1;
     const missing = officer && canEdit && open && !r.method;
     const state = s.result ? (s.result === 'yes' ? 'done' : 'no') : i === next ? 'now' : 'todo';
-    const status = (s.result ? (i === 0 ? 'ส่งคำแจ้งแล้ว ' : s.result === 'yes' ? 'ลงนามแล้ว ' : 'ไม่อนุมัติ ') + thaiDate(s.date) : i === next ? 'รอขั้นนี้' : open ? 'รอขั้นก่อนหน้า' : 'ไม่ได้ดำเนินการ') + (missing ? ' · ยังไม่กรอกความเห็น' : '');
-    const plan = () => form('planRepair', `${select('method', 'วิธีดำเนินการ', db.lists.methods, r.method, 'เลือก', 'required')}${input('estimate', 'ประมาณการค่าใช้จ่าย (บาท)', r.estimate, 'inputmode="decimal"')}${input('opinion', 'สาเหตุ', r.opinion)}`, 'บันทึกความเห็น');
+    const status = (s.result ? (i === 0 ? 'ส่งคำแจ้งแล้ว ' : s.result === 'yes' ? 'ลงนามแล้ว ' : 'ไม่อนุมัติ ') + thaiDate(s.date) : i === next ? 'รอขั้นนี้' : open ? 'รอขั้นก่อนหน้า' : 'ไม่ได้ดำเนินการ') + (missing ? ' · ยังไม่เสนอวิธีซ่อม' : '');
+    const plan = () => form('planRepair', `${select('method', 'มอบหมาย / วิธีซ่อม', db.lists.methods.filter((m, k) => r.kind === 'asset' || k < 3), r.method, 'เลือก', 'required')}${input('assignee', 'ช่างที่มอบหมาย (เมื่อช่างโรงเรียนซ่อม)', r.assignee)}${input('estimate', 'ประมาณการค่าใช้จ่าย (บาท)', r.estimate, 'inputmode="decimal"')}${input('opinion', 'รายละเอียดเพิ่มเติม', r.opinion)}`, 'บันทึกวิธีซ่อม');
     const body = [
       factList([['ผู้ลงนาม', s.name], ['ตำแหน่ง', s.title !== s.role && s.title], ['ความเห็น', s.note], ['บันทึกผลโดย', i > 0 && s.by && personName(s.by)]]),
-      officer ? factList([['วิธีดำเนินการ', r.method], ['ประมาณการ', baht(r.estimate)], ['สาเหตุ', r.opinion]]) : '',
-      officer && canEdit && open ? (r.method ? `<details><summary>แก้ไขความเห็นเจ้าหน้าที่</summary>${plan()}</details>` : `<h3>ความเห็นเจ้าหน้าที่ (พิมพ์ในบันทึก)</h3>${plan()}`) : '',
+      officer ? factList([['วิธีดำเนินการ', r.method], ['ช่างที่มอบหมาย', r.assignee], ['ประมาณการ', baht(r.estimate)], ['รายละเอียด', r.opinion]]) : '',
+      officer && canEdit && open ? (r.method ? `<details><summary>แก้ไขการมอบหมาย / วิธีซ่อม</summary>${plan()}</details>` : `<h3>มอบหมาย / เสนอวิธีซ่อม (พิมพ์ในบันทึก)</h3>${plan()}`) : '',
       i === next && canEdit ? `<h3>บันทึกผลจากกระดาษที่ลงนามแล้ว</h3>${form('signStep', `<input type="hidden" name="index" value="${i}">
         ${select('result', 'ผล', [['yes', i === r.steps.length - 1 ? 'อนุญาต' : 'ลงนาม / เห็นชอบ'], ['no', 'ไม่อนุญาต']], 'yes')}${input('date', 'วันที่ลงนามบนกระดาษ', today(), 'type="date" required')}${input('note', 'ความเห็นของผู้ลงนาม (จำเป็นเมื่อไม่อนุมัติ)', '')}`, 'บันทึกผล')}` : '',
       i === last && i > 0 && canUndo ? '<p><button class="link danger" data-undo>ยกเลิกผลขั้นนี้ (กดผิด)</button></p>' : '',
@@ -188,16 +188,16 @@ function memoHtml(r, stats) {
   const cell = (s, i) => {
     const last = i === steps.length - 1;
     const body = i === 0
-      ? `สาเหตุ ${r.opinion ? esc(r.opinion) : dots(74)}<br>${box(r.method === db.lists.methods[0])}ซ่อมเองได้ &nbsp;${box(r.method === db.lists.methods[1])}ซื้อวัสดุ/อะไหล่ &nbsp;${box(r.method === db.lists.methods[2])}จ้างช่างภายนอก<br>
-        ประมาณการ ${r.estimate ? money(r.estimate) : dots(32)} บาท<br>
+      ? `${box(r.method === db.lists.methods[0])}มอบหมายช่าง ${r.assignee ? esc(r.assignee) : dots(36)}<br>${box(r.method === db.lists.methods[1])}ซื้อวัสดุ/อะไหล่ &nbsp;${box(r.method === db.lists.methods[2])}จ้างช่างภายนอก<br>${asset ? `${box(r.method === db.lists.methods[3])}ไม่คุ้มซ่อม เสนอจำหน่าย<br>` : ''}
+        ประมาณการ ${r.estimate ? money(r.estimate) : dots(32)} บาท<br>${r.opinion ? `รายละเอียด ${esc(r.opinion)}<br>` : ''}
         ${asset ? `ซ่อมครั้งที่ ${stats.times} · ค่าซ่อมสะสม ${money(stats.cost)} บาท${stats.net ? `<br>มูลค่าสุทธิ ${money(stats.net)} บาท` : ''}` : `ซ่อมในปีงบนี้ ${stats.times} ครั้ง · ค่าใช้จ่ายสะสม ${money(stats.cost)} บาท`}`
       : `${box()}${last ? 'อนุญาต' : 'เห็นควรอนุญาต'}<br>${box()}${last ? 'ไม่อนุญาต' : 'ไม่ควรอนุญาต'} เพราะ ${dots(22)}`;
-    return `<div class="cell"><b>${last ? 'ความเห็นชอบของ' : 'ความเห็น'}${esc(s.role)}</b><div>${body}</div>${sign(s.name, title(s))}</div>`;
+    return `<div class="cell"><b>${i === 0 ? 'มอบหมาย / เสนอวิธีซ่อม' : `${last ? 'ความเห็นชอบของ' : 'ความเห็น'}${esc(s.role)}`}</b><div>${body}</div>${sign(s.name, title(s))}</div>`;
   };
   const rows = r.items.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(asset ? x.code : x.point)}</td><td>${esc(x.symptom)}</td></tr>`).join('');
   return `
     <div class="sheet">
-      ${memoHead(k.code, k.group, r.no, r.createdAt, 'ขออนุญาตซ่อมแซม' + k.label)}
+      ${memoHead(k.code, k.group, r.no, r.createdAt, 'ขอแจ้งซ่อมแซม' + k.label)}
       <div class="ln first">${line('ข้าพเจ้า', r.name)}${line('ตำแหน่ง', r.position)}</div>
       <div class="ln">${line('สังกัด', r.department)}${line('ติดต่อ', r.phone)}</div>
       <div class="ln">${line('มีความประสงค์แจ้งซ่อม ณ', where)}<span class="lb">ดังนี้</span></div>
