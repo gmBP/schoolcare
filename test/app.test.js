@@ -313,3 +313,18 @@ test('เลขเอกสาร: ลำดับไม่เติมศูน
   const yy = next('อค.04.1', []).slice(-2);
   assert.equal(next('อค.04.1', ['อค.04.1.9/' + yy, 'อค.04.1.10/' + yy, 'อค.04.2.30/' + yy, 'อค.04.1.50/00', '']), 'อค.04.1.11/' + yy);
 });
+
+test('ช่างเห็นงานที่มอบหมายให้ตนแม้คนละสาย บันทึกผลตรวจได้ก่อนลงนาม', () => {
+  const { app, token, no } = reported();
+  app.run('saveStaff', token, { email: 'tech@bp-school.ac.th', name: 'ช่างอาคาร', role: 'ช่าง', area: 'อาคารสถานที่' });
+  const tech = app.signIn('tech@bp-school.ac.th');
+  assert.equal(app.run('staffLoad', tech).repairs.length, 0);
+  app.run('planRepair', token, no, { assignee: 'ช่างอาคาร' });
+  assert.equal(app.run('staffLoad', tech).repairs.length, 1);
+  const got = app.run('saveFinding', tech, no, { detail: 'คอมเพรสเซอร์เสีย', proposal: 'ซื้อวัสดุ/อะไหล่', materials: [{ name: 'คอมเพรสเซอร์', qty: '1', unit: 'ตัว', price: '5600' }, { name: '' }] });
+  assert.equal(got.repair.finding.total, '5600');
+  assert.equal(got.repair.estimate, '5600');
+  assert.throws(() => app.run('signStep', tech, no, 1, { result: 'yes' }), /สิทธิ์/);
+  app.run('planRepair', token, no, { assignee: 'คนอื่น' });
+  assert.throws(() => app.run('getRepair', tech, no), /ไม่พบ/);
+});

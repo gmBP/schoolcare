@@ -29,9 +29,10 @@ function staffLoad_(token) {
     people: read_('staff').map((x) => ({ email: x.email.toLowerCase(), name: x.name })),
     repairs: visibleRepairs_(me).reverse().slice(0, 300).map((r) => ({ no: r.no, kind: r.kind, status: r.status, createdAt: r.createdAt, urgency: r.urgency, buildingId: r.buildingId, room: r.room, detail: r.detail, name: r.name,
       waiting: (json_(r.steps, []).find((s) => !s.result) || { role: '' }).role,
-      reportNo: r.reportNo, reportWaiting: r.status === REPAIR.DONE ? (json_(r.reportSteps, []).find((s) => !s.result) || { role: '' }).role : '' })),
+      assignee: r.assignee, checked: !!r.finding, phone: r.phone, reportNo: r.reportNo, reportWaiting: r.status === REPAIR.DONE ? (json_(r.reportSteps, []).find((s) => !s.result) || { role: '' }).role : '' })),
+    techs: read_('staff').filter((x) => x.role === ROLE.TECH).map((x) => x.name),
     signers: { asset: signers_('asset'), building: signers_('building') },
-    lists: { roles: ROLES, areas: AREAS, basis: BASIS, statuses: ASSET_STATUS, methods: METHODS },
+    lists: { roles: ROLES, areas: AREAS, basis: BASIS, statuses: ASSET_STATUS, methods: METHODS, causes: CAUSES, proposals: PROPOSALS },
   };
 }
 

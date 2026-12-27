@@ -187,9 +187,13 @@ const VIEWS = {
     const waiting = pending.filter((r) => OPEN.includes(r.status));
 
     if (isTech()) {
-      const jobs = pending.filter((r) => !OPEN.includes(r.status) && inMyArea(r));
-      kpis([[jobs.filter((r) => r.status === 'อนุมัติแล้ว').length, 'รอเริ่มงาน'], [jobs.filter((r) => r.status === 'กำลังซ่อม').length, 'กำลังซ่อม'], [urgent(jobs), 'เร่งด่วน', 'warn']]);
-      $('#view').innerHTML = cols('c2', listCard('งานที่ต้องทำ', jobs), listCard('รออนุมัติ ยังเริ่มไม่ได้', waiting.filter(inMyArea)));
+      // ช่างเห็นเฉพาะงานที่ต้องลงมือ งานด่วนขึ้นก่อน การ์ดใหญ่กดง่าย
+      const jobs = db.repairs.filter((r) => [...OPEN, 'อนุมัติแล้ว', 'กำลังซ่อม'].includes(r.status))
+        .sort((a, b) => (b.urgency === 'เร่งด่วน') - (a.urgency === 'เร่งด่วน'));
+      const step = (r) => (r.status === 'กำลังซ่อม' ? 'กำลังซ่อม' : r.status === 'อนุมัติแล้ว' ? 'เริ่มซ่อมได้' : r.checked ? 'ตรวจแล้ว รออนุญาต' : 'ไปตรวจหน้างาน');
+      kpis([[jobs.filter((r) => step(r) === 'ไปตรวจหน้างาน').length, 'ต้องไปตรวจ'], [jobs.filter((r) => r.status === 'อนุมัติแล้ว' || r.status === 'กำลังซ่อม').length, 'ต้องซ่อม'], [urgent(jobs), 'เร่งด่วน', 'warn']]);
+      $('#view').innerHTML = `<h2>งานของฉัน</h2>${jobs.map((r) => `<button class="card jobtile" data-repair="${esc(r.no)}">
+        ${r.urgency === 'เร่งด่วน' ? '<span class="tag bad">เร่งด่วน</span>' : ''}<b>${esc(place(r))}</b><span>${esc(r.detail)}</span><span class="step">${step(r)}</span><span class="mute">${esc(r.no)}${r.assignee ? '' : ' · ยังไม่ระบุช่าง'}</span></button>`).join('') || '<div class="card"><p class="mute">ไม่มีงานค้าง</p></div>'}`;
       return;
     }
     if (db.me.role === 'ผู้บริหาร') {

@@ -169,6 +169,22 @@ details summary{cursor:pointer;color:var(--od);margin-bottom:10px}
 .sheet.tight{line-height:1.1}
 .sheet.tight hr,.sheet.tight table{margin:2px 0}.sheet.tight .opinions,.sheet.tight .own,.sheet.tight .ln.first{margin-top:2px}
 .sheet.tight .cell{padding:2px 8px;gap:0}.sheet.tight .cell .sg{margin-top:4px}
+.jobtile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;text-align:left;font-size:1.1rem;white-space:normal}
+.jobtile b{font-size:1.4rem}.jobtile .step{font-weight:700;color:var(--od)}
+.materials{grid-column:1/-1;display:flex;flex-direction:column;gap:8px}
+.materials>div{display:flex;flex-direction:column;gap:12px}.materials>button{align-self:flex-start}
+.material{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.material input{min-width:0}.material input[name=name]{grid-column:1/-1}
+/* ใบงานซ่อม A4 */
+.sheet.job{padding:1.5cm 1.5cm 1.5cm 2cm;line-height:1.08;gap:7px}
+.jobhead{display:flex;justify-content:space-between;gap:12px}.job h1{color:#000;font:700 24pt/1 "TH Sarabun New",Sarabun,sans-serif;margin:0}
+.job figure{margin:0;text-align:center;font-size:12pt;line-height:1}.job figure .qr{width:80px;height:80px}
+.job section{border:1px solid #000}.job section h2{margin:0;padding:0 10px;background:#e8e8e8;border-bottom:1px solid #000;font:700 16pt/1.2 "TH Sarabun New",Sarabun,sans-serif;color:#000;print-color-adjust:exact}
+.job section>div{padding:3px 10px 6px}.job .pair{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}
+.job .sheet table,.job table{margin:4px 0}.job table.list th:nth-child(1),.job table.mat th:nth-child(1){width:7%}.job table.list th:nth-child(2){width:27%}.job table.list th:nth-child(3){width:28%}.job table.list th:nth-child(4){width:38%}
+.job table.mat th:nth-child(2){width:41%}.job table.mat th:nth-child(3),.job table.mat th:nth-child(4){width:11%}.job table.mat th:nth-child(5),.job table.mat th:nth-child(6){width:15%}.job td{height:23px}
+.job .opt{display:inline-block;margin-right:14px;white-space:nowrap}
+.job .shots{display:flex;gap:8px}.job .shots img{width:32%;height:76px;object-fit:cover}
+.job .signs{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-top:auto}
 /* สติกเกอร์ความร้อน 10×15 ซม. แนวตั้ง ตามแบบที่ออกแบบ พิมพ์ดำขาว */
 .stickers{display:flex;flex-wrap:wrap;gap:16px;justify-content:center}
 .sticker{width:378px;height:567px;padding:12px;background:#fff;color:#000;border:1px solid var(--line);overflow:hidden;font:20.3px/1.35 "TH Sarabun New",Sarabun,sans-serif}

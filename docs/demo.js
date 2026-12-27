@@ -73,7 +73,7 @@ function actions_() {
     getPlaces: getPlaces_, getRoomAssets: getRoomAssets_, scanAsset: scanAsset_, scanRoom: scanRoom_,
     userRequestCode: userRequestCode_, userVerifyCode: userVerifyCode_, submitRepair: submitRepair_, getMyRepairs: getMyRepairs_,
     // เจ้าหน้าที่
-    getRepair: getRepair_, getRepairPhoto: getRepairPhoto_, planRepair: planRepair_, markPrinted: markPrinted_,
+    getRepair: getRepair_, getRepairPhoto: getRepairPhoto_, planRepair: planRepair_, saveFinding: saveFinding_, markPrinted: markPrinted_,
     signStep: signStep_, undoStep: undoStep_, cancelRepair: cancelRepair_, workRepair: workRepair_, signReport: signReport_, undoReport: undoReport_, saveSigners: saveSigners_,
     staffSignIn: staffSignIn_, staffRequestCode: staffRequestCode_, staffVerifyCode: staffVerifyCode_,
     staffChangePassword: staffChangePassword_, staffSetPassword: staffSetPassword_,
@@ -144,7 +144,7 @@ const TABLES = {
     ['email', 'อีเมล'], ['name', 'ชื่อ-สกุล'], ['position', 'ตำแหน่ง'], ['department', 'สังกัด'], ['phone', 'เบอร์ติดต่อ'], ['buildingId', 'รหัสอาคาร'], ['room', 'ห้อง'],
     ['category', 'หมวดหรือชื่อของ'], ['items', 'รายการที่แจ้ง'], ['detail', 'อาการ'], ['urgency', 'ความเร่งด่วน'], ['files', 'รูปถ่าย'], ['method', 'วิธีดำเนินการ'],
     ['estimate', 'ประมาณการ'], ['opinion', 'รายละเอียดที่เสนอ'], ['steps', 'ลำดับลงนาม'], ['printedAt', 'พิมพ์บันทึกเมื่อ'], ['workNote', 'บันทึกการซ่อม'], ['cost', 'ค่าใช้จ่ายจริง'], ['doneAt', 'ซ่อมเสร็จเมื่อ'],
-    ['doneBy', 'ผู้ดำเนินการ'], ['afterFiles', 'รูปหลังซ่อม'], ['reportNo', 'เลขที่รายงานผล'], ['reportAt', 'วันที่รายงานผล'], ['reportSteps', 'ลำดับลงนามรายงาน'], ['assignee', 'ช่างที่มอบหมาย']]],
+    ['doneBy', 'ผู้ดำเนินการ'], ['afterFiles', 'รูปหลังซ่อม'], ['reportNo', 'เลขที่รายงานผล'], ['reportAt', 'วันที่รายงานผล'], ['reportSteps', 'ลำดับลงนามรายงาน'], ['assignee', 'ช่างที่มอบหมาย'], ['finding', 'ผลตรวจช่าง']]],
   signers: ['ผู้ลงนาม', [['kind', 'ชนิด'], ['order', 'ลำดับ'], ['role', 'ขั้น'], ['name', 'ชื่อ-สกุล'], ['title', 'ตำแหน่ง']]],
   history: ['ประวัติ', [['at', 'เวลา'], ['ref', 'อ้างอิง'], ['who', 'ผู้ทำรายการ'], ['action', 'รายการ'], ['detail', 'รายละเอียด']]],
 };
@@ -482,9 +482,10 @@ function staffLoad_(token) {
     people: read_('staff').map((x) => ({ email: x.email.toLowerCase(), name: x.name })),
     repairs: visibleRepairs_(me).reverse().slice(0, 300).map((r) => ({ no: r.no, kind: r.kind, status: r.status, createdAt: r.createdAt, urgency: r.urgency, buildingId: r.buildingId, room: r.room, detail: r.detail, name: r.name,
       waiting: (json_(r.steps, []).find((s) => !s.result) || { role: '' }).role,
-      reportNo: r.reportNo, reportWaiting: r.status === REPAIR.DONE ? (json_(r.reportSteps, []).find((s) => !s.result) || { role: '' }).role : '' })),
+      assignee: r.assignee, checked: !!r.finding, phone: r.phone, reportNo: r.reportNo, reportWaiting: r.status === REPAIR.DONE ? (json_(r.reportSteps, []).find((s) => !s.result) || { role: '' }).role : '' })),
+    techs: read_('staff').filter((x) => x.role === ROLE.TECH).map((x) => x.name),
     signers: { asset: signers_('asset'), building: signers_('building') },
-    lists: { roles: ROLES, areas: AREAS, basis: BASIS, statuses: ASSET_STATUS, methods: METHODS },
+    lists: { roles: ROLES, areas: AREAS, basis: BASIS, statuses: ASSET_STATUS, methods: METHODS, causes: CAUSES, proposals: PROPOSALS },
   };
 }
 
@@ -752,6 +753,8 @@ const REPAIR = { NEW: 'รอเสนอ', SIGNING: 'รอลงนาม', AP
 const CATEGORIES = ['ประตู หน้าต่าง', 'พื้น กระเบื้อง', 'ผนัง ฝ้าเพดาน', 'หลังคา', 'ไฟฟ้า', 'ประปา สุขาภิบาล', 'อื่น ๆ'];
 const METHODS = ['ช่างของโรงเรียนซ่อม', 'จัดซื้อวัสดุมาซ่อม', 'จ้างเหมาซ่อม', 'เสนอจำหน่าย (ไม่คุ้มซ่อม)'];
 const URGENCY = ['ปกติ', 'เร่งด่วน'];
+const CAUSES = ['เสื่อมตามอายุ', 'ชำรุดจากการใช้งาน', 'อุบัติเหตุ/ภัยธรรมชาติ', 'ถูกทำให้เสียหาย', 'อื่น ๆ'];
+const PROPOSALS = ['ซ่อมได้ ไม่มีค่าใช้จ่าย', 'ซื้อวัสดุ/อะไหล่', 'จ้างช่างภายนอก', 'ไม่คุ้มซ่อม เสนอจำหน่าย'];
 const MAX_PHOTOS = 3;
 const MAX_PHOTO_CHARS = 1500000;
 const DAILY_PER_EMAIL = 10;
@@ -917,13 +920,14 @@ function getMyRepairs_(token) {
 // ---------- เจ้าหน้าที่ ----------
 
 function repairView_(r) {
-  return Object.assign(clean_(r), { items: json_(r.items, []), files: json_(r.files, []), steps: json_(r.steps, []),
+  return Object.assign(clean_(r), { finding: json_(r.finding, null), items: json_(r.items, []), files: json_(r.files, []), steps: json_(r.steps, []),
     afterFiles: json_(r.afterFiles, []), reportSteps: json_(r.reportSteps, []) });
 }
 
 /** ผู้รับผิดชอบเห็นเฉพาะอาคารหรือห้องที่ได้รับมอบหมายและที่ตนแจ้ง คนอื่นในรายชื่อเห็นทั้งหมด */
 function visibleRepairs_(me) {
   const all = read_('repairs');
+  if (me.role === ROLE.TECH) return all.filter((r) => canWork_(me, r.kind, r));
   if (me.role !== ROLE.KEEPER) return all;
   const can = scope_(me);
   return all.filter((r) => r.email === me.email || can(r.buildingId, r.room));
@@ -935,12 +939,13 @@ function findRepair_(me, no) {
   return r;
 }
 
-const canWork_ = (me, kind) => canEdit_(me, KIND[kind].area) || (me.role === ROLE.TECH && inArea_(me, KIND[kind].area));
+// ช่างทำงานที่มอบหมายให้ตนได้ทุกสาย (รวมแอร์และครุภัณฑ์) งานที่ยังไม่ระบุช่างเห็นเฉพาะสายของตน
+const canWork_ = (me, kind, r) => canEdit_(me, KIND[kind].area) || (me.role === ROLE.TECH && (r && r.assignee ? r.assignee === me.name : inArea_(me, KIND[kind].area)));
 
 function getRepair_(token, no) {
   const me = requireStaff_(token);
   const r = findRepair_(me, no);
-  return { repair: repairView_(r), stats: repairStats_(r), canEdit: canEdit_(me, KIND[r.kind].area), canWork: canWork_(me, r.kind), history: read_('history').filter((h) => h.ref === r.no).map(clean_).reverse() };
+  return { repair: repairView_(r), stats: repairStats_(r), canEdit: canEdit_(me, KIND[r.kind].area), canWork: canWork_(me, r.kind, r), history: read_('history').filter((h) => h.ref === r.no).map(clean_).reverse() };
 }
 
 /** ตัวเลขประกอบความเห็นเจ้าหน้าที่ในบันทึก: ครั้งที่ซ่อม (รวมครั้งนี้) ค่าซ่อมสะสม และมูลค่าสุทธิ */
@@ -964,7 +969,7 @@ function updateRepair_(token, no, allowed, change) {
   const me = requireStaff_(token);
   withLock_(() => {
     const r = findRepair_(me, no);
-    if (!allowed(me, r.kind)) throw userError_('ไม่มีสิทธิ์ดำเนินการรายการนี้');
+    if (!allowed(me, r.kind, r)) throw userError_('ไม่มีสิทธิ์ดำเนินการรายการนี้');
     const entry = change(r, me);
     r.updatedAt = now_();
     update_('repairs', r);
@@ -980,12 +985,36 @@ const isOpen_ = (r) => r.status === REPAIR.NEW || r.status === REPAIR.SIGNING;
 function planRepair_(token, no, input) {
   return updateRepair_(token, no, editRight_, (r) => {
     if (!isOpen_(r)) throw userError_('รายการนี้ลงนามครบหรือปิดแล้ว แก้ไม่ได้');
-    r.method = oneOf_(input.method, METHODS, 'วิธีดำเนินการ');
+    r.assignee = text_(input.assignee, 'ช่างที่มอบหมาย', 100);
+    r.method = input.method || !r.assignee ? oneOf_(input.method, METHODS, 'วิธีดำเนินการ') : ''; // ส่งช่างไปตรวจก่อนได้ ยังไม่ต้องรู้วิธีซ่อม
     if (r.kind !== 'asset' && r.method === METHODS[3]) throw userError_('เสนอจำหน่ายใช้กับครุภัณฑ์เท่านั้น');
-    r.assignee = r.method === METHODS[0] ? text_(input.assignee, 'ช่างที่มอบหมาย', 100) : '';
     r.estimate = number_(input.estimate, 'ประมาณการค่าใช้จ่าย');
     r.opinion = text_(input.opinion, 'รายละเอียดเพิ่มเติม', 300);
-    return ['บันทึกวิธีซ่อม', r.method + (r.assignee ? ' · ' + r.assignee : '') + (r.estimate ? ' ประมาณ ' + r.estimate + ' บาท' : '')];
+    return ['มอบหมาย / วิธีซ่อม', [r.method, r.assignee, r.estimate && 'ประมาณ ' + r.estimate + ' บาท'].filter(Boolean).join(' · ')];
+  });
+}
+
+/** ผลตรวจหน้างานจากใบงาน ช่างกรอกเอง หรือเจ้าหน้าที่คีย์จากกระดาษ บันทึกได้ตั้งแต่รับแจ้ง ไม่ต้องรอผู้อำนวยการอนุญาต */
+function saveFinding_(token, no, input) {
+  return updateRepair_(token, no, canWork_, (r, me) => {
+    if (!isOpen_(r) && r.status !== REPAIR.APPROVED && r.status !== REPAIR.WORKING) throw userError_('งานนี้ปิดแล้ว แก้ผลตรวจไม่ได้');
+    const money = (n) => Math.round(n * 100) / 100;
+    const materials = (Array.isArray(input.materials) ? input.materials : []).filter((m) => String(m.name || '').trim()).map((m) => ({
+      name: text_(m.name, 'รายการวัสดุ', 150), qty: number_(m.qty, 'จำนวน'), unit: text_(m.unit, 'หน่วย', 30), price: number_(m.price, 'ราคาต่อหน่วย'),
+    }));
+    if (materials.length > 10) throw userError_('รายการวัสดุได้ไม่เกิน 10 รายการ');
+    const total = money(materials.reduce((sum, m) => sum + (Number(m.qty) || 0) * (Number(m.price) || 0), 0));
+    const finding = {
+      cause: input.cause ? oneOf_(input.cause, CAUSES, 'สาเหตุ') : '',
+      detail: text_(input.detail, 'ผลตรวจ', 500, true),
+      proposal: oneOf_(input.proposal, PROPOSALS, 'วิธีซ่อมที่เสนอ'),
+      materials: materials, total: total ? String(total) : '',
+      date: dateBetween_(input.date, r.createdAt.slice(0, 10), 'วันที่ตรวจ'),
+    };
+    if (r.kind !== 'asset' && finding.proposal === PROPOSALS[3]) throw userError_('เสนอจำหน่ายใช้กับครุภัณฑ์เท่านั้น');
+    r.finding = JSON.stringify(finding);
+    if (total && isOpen_(r)) r.estimate = String(total); // ลงนามครบแล้วไม่แก้ตัวเลขที่อนุญาตไป
+    return ['ผลตรวจหน้างาน', finding.proposal + (total ? ' · ' + total + ' บาท' : '')];
   });
 }
 
