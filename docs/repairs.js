@@ -55,7 +55,7 @@ function flow({ repair: r, canEdit, canWork }, form) {
       officer ? factList([['วิธีดำเนินการ', r.method], ['ประมาณการ', baht(r.estimate)], ['สาเหตุ', r.opinion]]) : '',
       officer && canEdit && open ? (r.method ? `<details><summary>แก้ไขความเห็นเจ้าหน้าที่</summary>${plan()}</details>` : `<h3>ความเห็นเจ้าหน้าที่ (พิมพ์ในบันทึก)</h3>${plan()}`) : '',
       i === next && canEdit ? `<h3>บันทึกผลจากกระดาษที่ลงนามแล้ว</h3>${form('signStep', `<input type="hidden" name="index" value="${i}">
-        ${select('result', 'ผล', [['yes', i === r.steps.length - 1 ? 'อนุมัติ' : 'ลงนาม / เห็นชอบ'], ['no', 'ไม่อนุมัติ']], 'yes')}${input('date', 'วันที่ลงนามบนกระดาษ', today(), 'type="date" required')}${input('note', 'ความเห็นของผู้ลงนาม (จำเป็นเมื่อไม่อนุมัติ)', '')}`, 'บันทึกผล')}` : '',
+        ${select('result', 'ผล', [['yes', i === r.steps.length - 1 ? 'อนุญาต' : 'ลงนาม / เห็นชอบ'], ['no', 'ไม่อนุญาต']], 'yes')}${input('date', 'วันที่ลงนามบนกระดาษ', today(), 'type="date" required')}${input('note', 'ความเห็นของผู้ลงนาม (จำเป็นเมื่อไม่อนุมัติ)', '')}`, 'บันทึกผล')}` : '',
       i === last && i > 0 && canUndo ? '<p><button class="link danger" data-undo>ยกเลิกผลขั้นนี้ (กดผิด)</button></p>' : '',
     ].join('');
     return flowStep(state, i + 1, i === next || (missing && i !== next), s.role, status, body || '<p class="mute">ยังไม่มีข้อมูล</p>');
@@ -164,7 +164,7 @@ function reportHtml(r) {
   return `
     <div class="sheet report">
       ${memoHead(code, k.group, r.reportNo, r.reportAt, 'รายงานผลการซ่อมแซม' + k.label)}
-      <div class="just">ตามบันทึกข้อความที่ ${esc(r.no)} ซึ่งได้รับอนุมัติให้ซ่อมแซมนั้น บัดนี้ได้ดำเนินการแล้ว ดังนี้</div>
+      <div class="just">ตามบันทึกข้อความที่ ${esc(r.no)} ซึ่งได้รับอนุญาตให้ซ่อมแซมนั้น บัดนี้ได้ดำเนินการแล้ว ดังนี้</div>
       <table class="results"><thead><tr><th>ที่</th><th>รายการ</th><th>การดำเนินการ</th><th>ผล</th><th>ค่าใช้จ่าย (บาท)</th></tr></thead><tbody>${rows}${r.cost ? `<tr><td></td><td>รวม</td><td></td><td></td><td class="mid"><b>${money(r.cost)}</b></td></tr>` : ''}</tbody></table>
       <div class="ln">${memoLine('ดำเนินการโดย', r.doneBy)}${memoLine('แล้วเสร็จวันที่', thaiDate(r.doneAt))}</div>
       <div id="pictures" hidden><b>ภาพประกอบ</b><div class="shots"></div></div>
@@ -191,13 +191,13 @@ function memoHtml(r, stats) {
       ? `สาเหตุ ${r.opinion ? esc(r.opinion) : dots(74)}<br>${box(r.method === db.lists.methods[0])}ซ่อมเองได้ &nbsp;${box(r.method === db.lists.methods[1])}ซื้อวัสดุ/อะไหล่ &nbsp;${box(r.method === db.lists.methods[2])}จ้างช่างภายนอก<br>
         ประมาณการ ${r.estimate ? money(r.estimate) : dots(32)} บาท<br>
         ${asset ? `ซ่อมครั้งที่ ${stats.times} · ค่าซ่อมสะสม ${money(stats.cost)} บาท${stats.net ? `<br>มูลค่าสุทธิ ${money(stats.net)} บาท` : ''}` : `ซ่อมในปีงบนี้ ${stats.times} ครั้ง · ค่าใช้จ่ายสะสม ${money(stats.cost)} บาท`}`
-      : `${box()}${last ? 'อนุมัติ' : 'เห็นควรอนุมัติ'}<br>${box()}${last ? 'ไม่อนุมัติ' : 'ไม่ควรอนุมัติ'} เพราะ ${dots(22)}`;
+      : `${box()}${last ? 'อนุญาต' : 'เห็นควรอนุญาต'}<br>${box()}${last ? 'ไม่อนุญาต' : 'ไม่ควรอนุญาต'} เพราะ ${dots(22)}`;
     return `<div class="cell"><b>${last ? 'ความเห็นชอบของ' : 'ความเห็น'}${esc(s.role)}</b><div>${body}</div>${sign(s.name, title(s))}</div>`;
   };
   const rows = r.items.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(asset ? x.code : x.point)}</td><td>${esc(x.symptom)}</td></tr>`).join('');
   return `
     <div class="sheet">
-      ${memoHead(k.code, k.group, r.no, r.createdAt, 'ขออนุมัติซ่อมแซม' + k.label)}
+      ${memoHead(k.code, k.group, r.no, r.createdAt, 'ขออนุญาตซ่อมแซม' + k.label)}
       <div class="ln first">${line('ข้าพเจ้า', r.name)}${line('ตำแหน่ง', r.position)}</div>
       <div class="ln">${line('สังกัด', r.department)}${line('ติดต่อ', r.phone)}</div>
       <div class="ln">${line('มีความประสงค์แจ้งซ่อม ณ', where)}<span class="lb">ดังนี้</span></div>
