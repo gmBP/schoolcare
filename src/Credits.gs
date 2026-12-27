@@ -25,6 +25,26 @@ function buyableList_(me) {
   }));
 }
 
+/** งานที่ลงรายการอะไหล่แล้วแต่ยังออกใบไม่ได้ พร้อมเหตุผล ให้เจ้าหน้าที่รู้ว่าติดขั้นไหน */
+function waitingList_(me) {
+  const credits = read_('credits');
+  return read_('repairs').filter((r) => {
+    const wanted = r.method === METHODS[1] || (json_(r.finding, {}).materials || []).length;
+    const gone = r.status === REPAIR.REJECTED || r.status === REPAIR.CANCELLED;
+    const used = credits.some((c) => !creditDead_(c) && json_(c.repairs, []).indexOf(r.no) >= 0);
+    return wanted && !gone && !used && canEdit_(me, KIND[r.kind].area) && !buyable_(r, credits);
+  }).map((r) => {
+    const why = [];
+    const proposal = json_(r.finding, {}).proposal;
+    if (r.method !== METHODS[1] && proposal !== PROPOSALS[1]) why.push('ผลตรวจเสนอ "' + (proposal || 'ยังไม่ระบุ') + '" ต้องแก้เป็น "' + PROPOSALS[1] + '"');
+    if ([REPAIR.APPROVED, REPAIR.WORKING, REPAIR.DONE].indexOf(r.status) < 0) {
+      const next = json_(r.steps, []).find((s, i) => i > 0 && !s.result);
+      why.push('อค.04 ยังลงนามไม่ครบ' + (next ? ' รอ' + next.role : ''));
+    }
+    return { no: r.no, buildingId: r.buildingId, room: r.room, why: why.join(' · ') };
+  });
+}
+
 /** ชื่อและตำแหน่งใต้ลายเซ็น ใช้ชุดเดียวกับที่ตั้งไว้ในลำดับลงนามบันทึกแจ้งซ่อม */
 function creditSteps_(kind) {
   const known = signers_('building').concat(signers_('asset'));

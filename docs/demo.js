@@ -491,6 +491,7 @@ function staffLoad_(token) {
     addedTechs: read_('techs').map((x) => x.name),
     credits: me.role === ROLE.TECH || me.role === ROLE.KEEPER ? [] : read_('credits').reverse().slice(0, 200).map(creditView_),
     buyable: canEdit_(me, AREA.BUILDING) || canEdit_(me, AREA.ASSET) ? buyableList_(me) : [],
+    creditWaiting: canEdit_(me, AREA.BUILDING) || canEdit_(me, AREA.ASSET) ? waitingList_(me) : [],
     signers: { asset: signers_('asset'), building: signers_('building') },
     lists: { roles: ROLES, areas: AREAS, basis: BASIS, statuses: ASSET_STATUS, methods: METHODS, causes: CAUSES, proposals: PROPOSALS },
   };
@@ -1192,6 +1193,26 @@ function buyableList_(me) {
   return read_('repairs').filter((r) => canEdit_(me, KIND[r.kind].area) && buyable_(r, credits)).map((r) => ({
     no: r.no, kind: r.kind, buildingId: r.buildingId, room: r.room, detail: r.detail, materials: json_(r.finding, {}).materials || [],
   }));
+}
+
+/** งานที่ลงรายการอะไหล่แล้วแต่ยังออกใบไม่ได้ พร้อมเหตุผล ให้เจ้าหน้าที่รู้ว่าติดขั้นไหน */
+function waitingList_(me) {
+  const credits = read_('credits');
+  return read_('repairs').filter((r) => {
+    const wanted = r.method === METHODS[1] || (json_(r.finding, {}).materials || []).length;
+    const gone = r.status === REPAIR.REJECTED || r.status === REPAIR.CANCELLED;
+    const used = credits.some((c) => !creditDead_(c) && json_(c.repairs, []).indexOf(r.no) >= 0);
+    return wanted && !gone && !used && canEdit_(me, KIND[r.kind].area) && !buyable_(r, credits);
+  }).map((r) => {
+    const why = [];
+    const proposal = json_(r.finding, {}).proposal;
+    if (r.method !== METHODS[1] && proposal !== PROPOSALS[1]) why.push('ผลตรวจเสนอ "' + (proposal || 'ยังไม่ระบุ') + '" ต้องแก้เป็น "' + PROPOSALS[1] + '"');
+    if ([REPAIR.APPROVED, REPAIR.WORKING, REPAIR.DONE].indexOf(r.status) < 0) {
+      const next = json_(r.steps, []).find((s, i) => i > 0 && !s.result);
+      why.push('อค.04 ยังลงนามไม่ครบ' + (next ? ' รอ' + next.role : ''));
+    }
+    return { no: r.no, buildingId: r.buildingId, room: r.room, why: why.join(' · ') };
+  });
 }
 
 /** ชื่อและตำแหน่งใต้ลายเซ็น ใช้ชุดเดียวกับที่ตั้งไว้ในลำดับลงนามบันทึกแจ้งซ่อม */

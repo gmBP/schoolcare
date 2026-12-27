@@ -111,6 +111,7 @@ function jobCard({ repair: r, canWork }, form) {
   return `<div class="card"><h2>ใบงานและผลตรวจหน้างาน</h2><p>ช่าง: <b>${esc(r.assignee || 'ยังไม่ระบุ')}</b></p>
     <p><button type="button" class="primary" data-job>พิมพ์ใบงานให้ช่าง</button> ${telLink(r.phone)}</p>
     ${f ? factList([['ตรวจเมื่อ', thaiDate(f.date)], ['สาเหตุ', f.cause], ['ผลตรวจ', f.detail], ['เสนอ', f.proposal], ['ค่าใช้จ่ายประมาณ', f.total && Number(f.total).toLocaleString('th-TH') + ' บาท']]) : ''}
+    ${f && f.materials.length && !isTech() && OPEN.includes(r.status) ? '<p class="mute">รายการอะไหล่จะขึ้นให้ออก อค.03 หลังผู้อำนวยการอนุญาต อค.04</p>' : ''}
     ${editable ? (f ? `<details><summary>แก้ไขผลตรวจ</summary>${fields()}</details>` : `<h3>คีย์ผลตรวจจากใบงาน</h3>${fields()}`) : f ? '' : '<p class="mute">ยังไม่มีผลตรวจ</p>'}</div>`;
 }
 

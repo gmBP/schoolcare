@@ -335,6 +335,7 @@ test('อค.03: ออกได้เฉพาะงานที่อนุญ
   assert.ok(app.run('staffLoad', token).techs.includes('ลุงช่าง'));
   const input = { kind: 'asset', supplier: 'ร้านทดสอบ', repairs: [no], items: [{ name: 'น้ำยา', qty: '2', unit: 'ถัง', price: '450.50' }] };
   assert.throws(() => app.run('saveCredit', token, input), /ยังขอเครดิตไม่ได้/);
+  assert.match(app.run('staffLoad', token).creditWaiting[0].why, /ลงนามไม่ครบ/);
   signAll(app, token, no);
   assert.equal(app.run('staffLoad', token).buyable.length, 1);
   const db = app.run('saveCredit', token, input);
