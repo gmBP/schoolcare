@@ -1,7 +1,7 @@
 // ไฟล์นี้สร้างด้วย npm run demo ห้ามแก้ตรง ๆ ใช้เฉพาะเมื่อยังไม่ได้ใส่ API_URL
 function createDemo() {
 // จำลองบริการของ Apps Script ในเบราว์เซอร์ สำหรับโหมดทดลองเท่านั้น ข้อมูลอยู่ในเครื่องของผู้ลอง
-const STORE_KEY = 'schoolcare-demo-8';
+const STORE_KEY = 'schoolcare-demo-9';
 let random = Math.random;
 const OWNER = 'demo@bp-school.ac.th';
 const memory = typeof localStorage === 'undefined' ? null : localStorage;
