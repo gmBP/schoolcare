@@ -198,17 +198,15 @@ function memoHtml(r, stats) {
   return `
     <div class="sheet">
       ${memoHead(k.code, k.group, r.no, r.createdAt, 'ขออนุมัติซ่อมแซม' + k.label)}
-      ${r.files.length ? '<div><b>สิ่งที่ส่งมาด้วย</b> ภาพถ่ายความเสียหาย จำนวน 1 แผ่น</div>' : ''}
       <div class="ln first">${line('ข้าพเจ้า', r.name)}${line('ตำแหน่ง', r.position)}</div>
       <div class="ln">${line('สังกัด', r.department)}${line('ติดต่อ', r.phone)}</div>
       <div class="ln">${line('มีความประสงค์แจ้งซ่อม ณ', where)}<span class="lb">ดังนี้</span></div>
       <table><thead><tr><th>ที่</th><th>รายการ</th><th>${asset ? 'เลขครุภัณฑ์' : 'จุดที่ชำรุด'}</th><th>อาการ / ความเสียหาย</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="indent">จึงเรียนมาเพื่อโปรดพิจารณา</div>
-      <div class="own">${sign(r.name, 'ผู้แจ้งซ่อม')}</div>
+      <div class="own">${r.files.length ? '<div class="shots request"></div>' : ''}${sign(r.name, 'ผู้แจ้งซ่อม')}</div>
       <div class="opinions">${steps.map(cell).join('')}</div>
       ${memoFoot(r, r.no)}
-    </div>
-    ${r.files.length ? '<div class="sheet"><p><b>สิ่งที่ส่งมาด้วย</b> ภาพถ่ายความเสียหาย ' + esc(r.no) + '</p><div id="attach"></div></div>' : ''}`;
+    </div>`;
 }
 
 VIEWS.memo = () => {
@@ -235,8 +233,11 @@ VIEWS.memo = () => {
       fit();
     }).catch((e) => message(e.message, true));
   } else if (r.files.length) {
+    // รูปอยู่ที่ว่างด้านซ้ายของลายเซ็นผู้แจ้ง จึงไม่ดันบันทึกเกินหน้า
     fetch_(r.files).then((urls) => {
-      if ($('#attach')) $('#attach').innerHTML = urls.map((u) => `<img src="${esc(u)}" alt="ภาพถ่ายความชำรุด">`).join('');
+      if (!sheet.isConnected) return;
+      $('.shots').innerHTML = urls.map((u) => `<img src="${esc(u)}" alt="ภาพถ่ายความเสียหาย">`).join('');
+      fit();
     }).catch((e) => message(e.message, true));
   }
 };
