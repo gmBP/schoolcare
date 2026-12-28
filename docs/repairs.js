@@ -108,7 +108,7 @@ function jobCard({ repair: r, canWork }, form) {
   const fields = () => form('saveFinding', `${select('cause', 'สาเหตุ', db.lists.causes, f && f.cause, 'ไม่ระบุ')}${input('detail', 'พบอะไร', f ? f.detail : '', 'required')}
     ${select('proposal', 'วิธีซ่อมที่เสนอ', db.lists.proposals.filter((p, k) => r.kind === 'asset' || k < 3), f && f.proposal, 'เลือก', 'required')}${input('date', 'วันที่ตรวจ', (f && f.date) || today(), 'type="date" required')}
     <div class="materials"><span>ของที่ต้องใช้ (ถ้ามี)</span><div>${rows}</div><button type="button" data-addmaterial>เพิ่มรายการ</button></div>`, 'บันทึกผลตรวจ');
-  return `<div class="card"><h2>ใบงานและผลตรวจหน้างาน</h2><p>ช่าง: <b>${esc(r.assignee || 'ยังไม่ระบุ')}</b></p>
+  return `<div class="card jobcard"><h2>ใบงานและผลตรวจหน้างาน</h2><p>ช่าง: <b>${esc(r.assignee || 'ยังไม่ระบุ')}</b></p>
     <p><button type="button" class="primary" data-job>พิมพ์ใบงานให้ช่าง</button> ${telLink(r.phone)}</p>
     ${f ? factList([['ตรวจเมื่อ', thaiDate(f.date)], ['สาเหตุ', f.cause], ['ผลตรวจ', f.detail], ['เสนอ', f.proposal]]) : ''}
     ${editable ? (f ? `<details><summary>แก้ไขผลตรวจ</summary>${fields()}</details>` : `<h3>คีย์ผลตรวจจากใบงาน</h3>${fields()}`) : f ? '' : '<p class="mute">ยังไม่มีผลตรวจ</p>'}</div>`;
@@ -136,12 +136,12 @@ VIEWS.repair = () => {
   if (isTech()) return techJob(page.data, form);
   $('#view').innerHTML = `
     <div class="card row"><div><h1>${esc(r.no)}</h1><p>${repairTag(r.status)}</p></div><div><button data-go="repairs">กลับไปรายการ</button> <button class="primary" data-memo>ดูและพิมพ์บันทึก ${KIND[r.kind].code}</button></div></div>
-    ${cols('c3', `<div class="card"><h2>ข้อมูลที่แจ้ง</h2><table><tbody>${facts.filter((f) => f[1]).map((f) => `<tr><th>${f[0]}</th><td>${esc(f[1])}</td></tr>`).join('')}</tbody></table>
+    ${cols('job', `<div class="card"><h2>ข้อมูลที่แจ้ง</h2><table><tbody>${facts.filter((f) => f[1]).map((f) => `<tr><th>${f[0]}</th><td>${esc(f[1])}</td></tr>`).join('')}</tbody></table>
       ${table(['รายการ', 'อาการ / ความเสียหาย'], r.items.map((x) => `<tr><td>${esc(x.name)}<br>${x.id ? `<button class="link" data-asset="${esc(x.id)}">${esc(x.code)}</button>` : `<span class="mute">${esc(x.point || 'ยังไม่มีในทะเบียน')}</span>`}</td><td>${esc(x.symptom)}</td></tr>`))}
-      <div id="photos" class="photos"></div></div>`, `
-    ${jobCard(page.data, form)}<div class="card"><h2>ลำดับการดำเนินการ</h2><ol class="flow">${flow(page.data, form)}</ol>
-      ${canEdit && open ? `<details><summary>ยกเลิกคำแจ้งนี้</summary>${form('cancelRepair', input('reason', 'เหตุผล', '', 'required'), 'ยกเลิกคำแจ้ง')}</details>` : ''}</div>`, `
-    <div class="card"><h2>ประวัติ</h2>${timeline(history)}</div>`)}`;
+      <div id="photos" class="photos"></div></div>
+    <div class="card last"><h2>ประวัติ</h2>${timeline(history)}</div>`, `
+    <div class="card"><h2>ลำดับการดำเนินการ</h2><ol class="flow">${flow(page.data, form)}</ol>
+      ${canEdit && open ? `<details><summary>ยกเลิกคำแจ้งนี้</summary>${form('cancelRepair', input('reason', 'เหตุผล', '', 'required'), 'ยกเลิกคำแจ้ง')}</details>` : ''}</div>`, jobCard(page.data, form))}`;
   loadPhotos(r);
 };
 

@@ -242,8 +242,8 @@ a.button.block{display:flex;align-items:center;justify-content:center;text-decor
 .flow li.now>details>summary span{color:var(--od);font-weight:600}
 .flow .body{padding:8px 0 4px}
 .flow h3{font-size:1em;margin:10px 0 6px}
-.flow dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:0 0 8px}
-.flow dt{color:var(--mute)}.flow dd{margin:0}
+.flow dl,.jobcard dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:0 0 8px}
+.flow dt,.jobcard dt{color:var(--mute)}.flow dd,.jobcard dd{margin:0}
 /* รายงานผลการซ่อม อค.05.1 / 05.2 */
 .sheet table.results th:nth-child(1){width:7%}.sheet table.results th:nth-child(2){width:27%}.sheet table.results th:nth-child(3){width:34%}.sheet table.results th:nth-child(4),.sheet table.results th:nth-child(5){width:16%}
 .sheet td.mid{text-align:center}
@@ -260,5 +260,7 @@ ul.plain{list-style:none;margin:0 0 8px;padding:0}
 .col{min-width:0}
 .block{width:100%;min-height:48px}
 .cards{display:grid;gap:0 24px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
-@media screen and (max-width:1000px){.cols,.cols.c2,.cols.half{display:block}}
+/* รายละเอียดงานซ่อม: จอแคบเรียงเป็นคอลัมน์เดียวและให้ประวัติอยู่ท้ายสุด */
+@media screen and (max-width:1000px){.cols,.cols.c2,.cols.half{display:block}.cols.job{display:flex;flex-direction:column;align-items:stretch}.cols.job>.col{display:contents}.cols.job .last{order:1}}
+.jobcard form>button.primary{display:block;margin:16px 0 0 auto}
 .pick{display:flex;gap:10px;align-items:flex-start;padding:8px 0}.pick input{width:auto;margin-top:4px}
