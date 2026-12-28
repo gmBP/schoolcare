@@ -27,16 +27,13 @@ function bahtText(value) {
   return (baht ? read(baht) : 'ศูนย์') + 'บาท' + (satang % 100 ? read(satang % 100) + 'สตางค์' : 'ถ้วน');
 }
 
-/** งานที่มีรายการอะไหล่แล้วแต่ยังไม่ขึ้นให้เลือก */
-const waitingCard = () => (db.creditWaiting.length ? `<div class="card"><h2>ลงอะไหล่แล้ว แต่ยังออกใบไม่ได้</h2>${db.creditWaiting.map((r) => `<div class="item"><button class="link" data-repair="${esc(r.no)}">${esc(r.no)}</button> ${esc(place(r))}<br><span class="mute">${esc(r.why)}</span></div>`).join('')}</div>` : '');
-
 VIEWS.credits = () => {
   const owed = {};
   db.credits.filter((c) => ['อนุญาตแล้ว', 'ได้รับของแล้ว'].includes(c.status)).forEach((c) => { owed[c.supplier] = (owed[c.supplier] || 0) + Number(c.total); });
   const rows = db.credits.map((c) => `<tr><td class="nowrap"><button class="link" data-credit="${esc(c.no)}">${esc(c.no)}</button><br><span class="mute">${esc(thaiDate(c.createdAt))}</span></td>
     <td>${esc(c.supplier)}<br><span class="mute">${KIND[c.kind].label} · ${c.repairs.length} งาน</span></td><td>${money2(c.total)}</td><td>${creditTag(c.status)}</td></tr>`);
   $('#view').innerHTML = `<div class="card"><div class="row"><h1>ขอเครดิตสินค้า อค.03</h1><div><button data-go="repairs">กลับ</button> ${canCredit() ? '<button class="primary" data-newcredit="">ออกใบใหม่</button>' : ''}</div></div>
-      <p class="mute">งานที่รอออกใบ ${db.buyable.length} งาน (อนุญาตแล้วและเสนอซื้อวัสดุ)</p></div>${waitingCard()}
+      <p class="mute">งานที่รอออกใบ ${db.buyable.length} งาน (ลงรายการอะไหล่หรือเสนอซื้อแล้ว)</p></div>
     ${cols('c2', `<div class="card"><h2>ใบขอเครดิต</h2><div class="stack">${table(['เลขที่', 'ผู้ให้เครดิต', 'บาท', 'สถานะ'], rows)}</div></div>`,
     `<div class="card"><h2>ยอดค้างชำระ</h2>${table(['ผู้ให้เครดิต', 'บาท'], Object.entries(owed).map(([name, sum]) => `<tr><td>${esc(name)}</td><td>${money2(sum)}</td></tr>`))}</div>`)}`;
 };
@@ -56,7 +53,7 @@ VIEWS.creditNew = () => {
     `<div class="card"><h2>2 · ร้านและรายการ</h2><div class="fields">${orNew('supplier', 'ผู้ให้เครดิตสินค้า', suppliers, '', 'ร้าน', 'เลือกร้าน', 'required')}${input('requester', 'ชื่อผู้ขอ', officer)}
       <div class="materials"><span>รายการสินค้า (ดึงจากผลตรวจเมื่อเลือกงาน แก้ได้)</span><div id="rows">${creditRow({}, 0)}</div><button type="button" data-addrow>เพิ่มรายการ</button></div></div>
       <button class="primary">ออกใบ อค.03</button></div>`)}</form>`
-    : '<div class="card"><p class="mute">ยังไม่มีงานที่ขอเครดิตได้ งานต้องได้รับอนุญาตแล้ว และเสนอ "ซื้อวัสดุ/อะไหล่"</p></div>'}${waitingCard()}`;
+    : '<div class="card"><p class="mute">ยังไม่มีงานที่ขอเครดิตได้ ลงรายการอะไหล่ในผลตรวจของงานซ่อมก่อน</p></div>'}`;
 };
 
 // เลือกหรือยกเลิกงาน เติมหรือเอาวัสดุของงานนั้นออก โดยไม่แตะแถวที่พิมพ์เอง
@@ -84,6 +81,7 @@ VIEWS.credit = () => {
   const next = open ? c.steps.findIndex((s) => !s.result) : -1;
   const last = c.steps.filter((s) => s.result).length - 1;
   const canUndo = can && ['รอเสนอ', 'รอลงนาม', 'อนุญาตแล้ว', 'ไม่อนุญาต'].includes(c.status);
+  const waiting = open ? c.repairs.filter((n) => !db.repairs.some((r) => r.no === n && ['อนุมัติแล้ว', 'กำลังซ่อม', 'ซ่อมเสร็จ'].includes(r.status))) : [];
   const form = (action, html, button) => `<form data-credit-do="${action}" data-no="${esc(c.no)}"><div class="fields">${html}</div><button class="primary">${button}</button></form>`;
   const steps = c.steps.map((s, i) => flowStep(s.result ? (s.result === 'yes' ? 'done' : 'no') : i === next ? 'now' : 'todo', i + 1, i === next, s.role,
     s.result ? (s.result === 'yes' ? 'ลงนามแล้ว ' : 'ไม่อนุญาต ') + thaiDate(s.date) : i === next ? 'รอขั้นนี้' : open ? 'รอขั้นก่อนหน้า' : 'ไม่ได้ดำเนินการ',
@@ -93,7 +91,7 @@ VIEWS.credit = () => {
   const after = [['อนุญาตแล้ว', 'received', 'รับของ', c.receivedAt, 'บันทึกว่ารับของแล้ว'], ['ได้รับของแล้ว', 'paid', 'ชำระเงิน', c.paidAt, 'บันทึกว่าชำระแล้ว']].map(([from, to, title, date, button], i) => flowStep(
     date ? 'done' : c.status === from ? 'now' : 'todo', c.steps.length + i + 1, c.status === from, title, date ? thaiDate(date) : c.status === from ? 'รอบันทึก' : 'ยังไม่ถึง',
     c.status === from && can ? form('advanceCredit', `<input type="hidden" name="to" value="${to}">${input('date', 'วันที่', today(), 'type="date" required')}`, button) : '')).join('');
-  $('#view').innerHTML = `<div class="card row"><div><h1>${esc(c.no)}</h1><p>${creditTag(c.status)}</p></div><div><button data-go="credits">กลับ</button> <button class="primary" data-creditmemo>ดูและพิมพ์ อค.03</button></div></div>
+  $('#view').innerHTML = `<div class="card row"><div><h1>${esc(c.no)}</h1><p>${creditTag(c.status)}</p>${waiting.length ? `<p class="mute">ผู้อำนวยการอนุญาตใบนี้ได้หลังอนุญาต อค.04: ${waiting.map(esc).join(', ')}</p>` : ''}</div><div><button data-go="credits">กลับ</button> <button class="primary" data-creditmemo>ดูและพิมพ์ อค.03</button></div></div>
     ${cols('c2', `<div class="card"><h2>${esc(c.supplier)}</h2>${table(['รายการ', 'จำนวน', 'ราคา/หน่วย', 'บาท'], c.items.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.qty)} ${esc(x.unit)}</td><td>${money2(x.price)}</td><td>${money2(x.qty * x.price)}</td></tr>`))}
       <p><b>รวม ${money2(c.total)} บาท</b></p><p>งานแจ้งซ่อม ${c.repairs.map((n) => `<button class="link" data-repair="${esc(n)}">${esc(n)}</button>`).join(' ')}</p></div>`,
     `<div class="card"><h2>ลำดับการดำเนินการ</h2><ol class="flow">${steps}${after}</ol>

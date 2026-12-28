@@ -34,7 +34,6 @@ function staffLoad_(token) {
     addedTechs: read_('techs').map((x) => x.name),
     credits: me.role === ROLE.TECH || me.role === ROLE.KEEPER ? [] : read_('credits').reverse().slice(0, 200).map(creditView_),
     buyable: canEdit_(me, AREA.BUILDING) || canEdit_(me, AREA.ASSET) ? buyableList_(me) : [],
-    creditWaiting: canEdit_(me, AREA.BUILDING) || canEdit_(me, AREA.ASSET) ? waitingList_(me) : [],
     signers: { asset: signers_('asset'), building: signers_('building') },
     lists: { roles: ROLES, areas: AREAS, basis: BASIS, statuses: ASSET_STATUS, methods: METHODS, causes: CAUSES, proposals: PROPOSALS },
   };

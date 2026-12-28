@@ -10,11 +10,14 @@ const creditDead_ = (c) => c.status === CREDIT.REJECTED || c.status === CREDIT.C
 const creditOpen_ = (c) => c.status === CREDIT.NEW || c.status === CREDIT.SIGNING;
 const creditView_ = (c) => Object.assign(clean_(c), { repairs: json_(c.repairs, []), items: json_(c.items, []), steps: json_(c.steps, []) });
 
-/** งานซ่อมที่อนุญาตแล้ว ต้องซื้อวัสดุ และยังไม่อยู่ในใบขอเครดิตที่ยังใช้อยู่ */
+const repairAllowed_ = (r) => [REPAIR.APPROVED, REPAIR.WORKING, REPAIR.DONE].indexOf(r.status) >= 0;
+
+/** ลงรายการอะไหล่หรือเสนอซื้อแล้วออกใบได้เลย ไม่ต้องรอ อค.04 (ผอ. จะอนุญาต อค.03 ได้หลัง อค.04 เท่านั้น) */
 function buyable_(r, credits) {
-  const approved = [REPAIR.APPROVED, REPAIR.WORKING, REPAIR.DONE].indexOf(r.status) >= 0;
-  const buys = r.method === METHODS[1] || json_(r.finding, {}).proposal === PROPOSALS[1];
-  return approved && buys && !credits.some((c) => !creditDead_(c) && json_(c.repairs, []).indexOf(r.no) >= 0);
+  const finding = json_(r.finding, {});
+  const buys = r.method === METHODS[1] || finding.proposal === PROPOSALS[1] || ((finding.materials || []).length && finding.proposal !== PROPOSALS[3]);
+  const gone = r.status === REPAIR.REJECTED || r.status === REPAIR.CANCELLED;
+  return Boolean(buys) && !gone && !credits.some((c) => !creditDead_(c) && json_(c.repairs, []).indexOf(r.no) >= 0);
 }
 
 /** งานที่ผู้ใช้คนนี้นำไปออกใบขอเครดิตได้ พร้อมวัสดุจากผลตรวจ */
@@ -23,26 +26,6 @@ function buyableList_(me) {
   return read_('repairs').filter((r) => canEdit_(me, KIND[r.kind].area) && buyable_(r, credits)).map((r) => ({
     no: r.no, kind: r.kind, buildingId: r.buildingId, room: r.room, detail: r.detail, materials: json_(r.finding, {}).materials || [],
   }));
-}
-
-/** งานที่ลงรายการอะไหล่แล้วแต่ยังออกใบไม่ได้ พร้อมเหตุผล ให้เจ้าหน้าที่รู้ว่าติดขั้นไหน */
-function waitingList_(me) {
-  const credits = read_('credits');
-  return read_('repairs').filter((r) => {
-    const wanted = r.method === METHODS[1] || (json_(r.finding, {}).materials || []).length;
-    const gone = r.status === REPAIR.REJECTED || r.status === REPAIR.CANCELLED;
-    const used = credits.some((c) => !creditDead_(c) && json_(c.repairs, []).indexOf(r.no) >= 0);
-    return wanted && !gone && !used && canEdit_(me, KIND[r.kind].area) && !buyable_(r, credits);
-  }).map((r) => {
-    const why = [];
-    const proposal = json_(r.finding, {}).proposal;
-    if (r.method !== METHODS[1] && proposal !== PROPOSALS[1]) why.push('ผลตรวจเสนอ "' + (proposal || 'ยังไม่ระบุ') + '" ต้องแก้เป็น "' + PROPOSALS[1] + '"');
-    if ([REPAIR.APPROVED, REPAIR.WORKING, REPAIR.DONE].indexOf(r.status) < 0) {
-      const next = json_(r.steps, []).find((s, i) => i > 0 && !s.result);
-      why.push('อค.04 ยังลงนามไม่ครบ' + (next ? ' รอ' + next.role : ''));
-    }
-    return { no: r.no, buildingId: r.buildingId, room: r.room, why: why.join(' · ') };
-  });
 }
 
 /** ชื่อและตำแหน่งใต้ลายเซ็น ใช้ชุดเดียวกับที่ตั้งไว้ในลำดับลงนามบันทึกแจ้งซ่อม */
@@ -74,7 +57,7 @@ function saveCredit_(token, input) {
     const repairs = read_('repairs');
     nos.forEach((n) => {
       const r = repairs.find((x) => x.no === n);
-      if (!r || r.kind !== kind || !buyable_(r, credits)) throw userError_(n + ' ยังขอเครดิตไม่ได้ (ต้องอนุญาตแล้ว เสนอซื้อวัสดุ และยังไม่อยู่ในใบอื่น)');
+      if (!r || r.kind !== kind || !buyable_(r, credits)) throw userError_(n + ' ยังขอเครดิตไม่ได้ (ต้องมีรายการอะไหล่หรือเสนอซื้อ และยังไม่อยู่ในใบอื่น)');
     });
     no = nextNo_('อค.03', credits.map((c) => c.no));
     append_('credits', { no: no, createdAt: now_(), updatedAt: now_(), kind: kind, status: CREDIT.NEW, supplier: supplier, requester: requester,
@@ -116,6 +99,11 @@ function signCredit_(token, no, index, input) {
     const approve = input.result === 'yes';
     if (!approve && input.result !== 'no') throw userError_('กรุณาเลือกผลการลงนาม');
     const note = text_(input.note, 'ความเห็น', 300, !approve);
+    if (approve && next === steps.length - 1) {
+      const repairs = read_('repairs');
+      const waiting = json_(c.repairs, []).filter((n) => !repairs.some((r) => r.no === n && repairAllowed_(r)));
+      if (waiting.length) throw userError_('ผู้อำนวยการยังอนุญาตไม่ได้ เพราะ ' + waiting.join(', ') + ' ยังไม่ได้รับอนุญาตซ่อม (อค.04)');
+    }
     Object.assign(steps[next], { result: input.result, note: note, date: dateBetween_(input.date, c.createdAt.slice(0, 10), 'วันที่ลงนาม'), by: me.email });
     c.steps = JSON.stringify(steps);
     c.status = !approve ? CREDIT.REJECTED : next === steps.length - 1 ? CREDIT.APPROVED : CREDIT.SIGNING;
