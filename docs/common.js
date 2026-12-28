@@ -97,7 +97,9 @@ if (demo) {
 const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 /** '2026-12-24...' เป็น '24 ธันวาคม 2569' */
 const thaiDate = (iso) => (iso ? Number(iso.slice(8, 10)) + ' ' + MONTHS[Number(iso.slice(5, 7)) - 1] + ' ' + (Number(iso.slice(0, 4)) + 543) : '');
-const repairTag = (status) => `<span class="tag ${{ ซ่อมเสร็จ: '', อนุมัติแล้ว: '', ไม่อนุมัติ: 'bad', ยกเลิก: 'off' }[status] ?? 'wait'}">${esc(status)}</span>`;
+// สถานะที่เก็บในชีตใช้คำว่าอนุมัติ แต่ อค.04 คือการขออนุญาต จึงแสดงเป็นอนุญาต
+const allowText = (s) => String(s || '').replace(/อนุมัติ/g, 'อนุญาต');
+const repairTag = (status) => `<span class="tag ${{ ซ่อมเสร็จ: '', อนุมัติแล้ว: '', ไม่อนุมัติ: 'bad', ยกเลิก: 'off' }[status] ?? 'wait'}">${esc(allowText(status))}</span>`;
 
 /** ป้ายบอกว่าใครกำลังใช้ระบบ สีตามสายงาน มีข้อความกำกับเสมอ */
 function showWho(name, role, tone, duty) {

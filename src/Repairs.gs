@@ -291,8 +291,8 @@ function signStep_(token, no, index, input) {
     Object.assign(steps[next], { result: input.result, date: date, note: text_(input.note, 'หมายเหตุ', 300, !approve), by: me.email });
     r.steps = JSON.stringify(steps);
     r.status = !approve ? REPAIR.REJECTED : next === steps.length - 1 ? REPAIR.APPROVED : REPAIR.SIGNING;
-    if (r.status === REPAIR.APPROVED) setAssetStatus_(r, me.email, () => 'ชำรุด', 'อนุมัติซ่อม');
-    return [approve ? 'ลงนามแล้ว' : 'ไม่อนุมัติ', steps[next].role + ' ' + date + (steps[next].note ? ' · ' + steps[next].note : '')];
+    if (r.status === REPAIR.APPROVED) setAssetStatus_(r, me.email, () => 'ชำรุด', 'อนุญาตให้ซ่อม');
+    return [approve ? 'ลงนามแล้ว' : 'ไม่อนุญาต', steps[next].role + ' ' + date + (steps[next].note ? ' · ' + steps[next].note : '')];
   });
 }
 

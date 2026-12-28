@@ -48,14 +48,14 @@ function flow({ repair: r, canEdit, canWork }, form) {
     const officer = i === 1;
     const missing = officer && canEdit && open && !r.method;
     const state = s.result ? (s.result === 'yes' ? 'done' : 'no') : i === next ? 'now' : 'todo';
-    const status = (s.result ? (i === 0 ? 'ส่งคำแจ้งแล้ว ' : s.result === 'yes' ? 'ลงนามแล้ว ' : 'ไม่อนุมัติ ') + thaiDate(s.date) : i === next ? 'รอขั้นนี้' : open ? 'รอขั้นก่อนหน้า' : 'ไม่ได้ดำเนินการ') + (missing ? ' · ยังไม่เสนอวิธีซ่อม' : '');
+    const status = (s.result ? (i === 0 ? 'ส่งคำแจ้งแล้ว ' : s.result === 'yes' ? 'ลงนามแล้ว ' : 'ไม่อนุญาต ') + thaiDate(s.date) : i === next ? 'รอขั้นนี้' : open ? 'รอขั้นก่อนหน้า' : 'ไม่ได้ดำเนินการ') + (missing ? ' · ยังไม่เสนอวิธีซ่อม' : '');
     const plan = () => form('planRepair', `${orNew('assignee', 'ช่างที่มอบหมาย', db.techs, r.assignee, 'ช่าง', 'ยังไม่ระบุ')}${select('method', 'วิธีซ่อม (ยังไม่รู้ ให้เว้นไว้)', db.lists.methods.filter((m, k) => r.kind === 'asset' || k < 3), r.method, 'รอช่างตรวจ')}${input('estimate', 'ประมาณการค่าใช้จ่าย (บาท)', r.estimate, 'inputmode="decimal"')}${input('opinion', 'รายละเอียดเพิ่มเติม', r.opinion)}`, 'บันทึกการมอบหมาย');
     const body = [
       factList([['ผู้ลงนาม', s.name], ['ตำแหน่ง', s.title !== s.role && s.title], ['ความเห็น', s.note], ['บันทึกผลโดย', i > 0 && s.by && personName(s.by)]]),
       officer ? factList([['วิธีดำเนินการ', r.method], ['ช่างที่มอบหมาย', r.assignee], ['ประมาณการ', baht(r.estimate)], ['รายละเอียด', r.opinion]]) : '',
       officer && canEdit && open ? (r.method || r.assignee ? `<details><summary>แก้ไขการมอบหมาย / วิธีซ่อม</summary>${plan()}</details>` : `<h3>มอบหมาย / เสนอวิธีซ่อม (พิมพ์ในบันทึก)</h3>${plan()}`) : '',
       i === next && canEdit ? `<h3>บันทึกผลจากกระดาษที่ลงนามแล้ว</h3>${form('signStep', `<input type="hidden" name="index" value="${i}">
-        ${select('result', 'ผล', [['yes', i === r.steps.length - 1 ? 'อนุญาต' : 'ลงนาม / เห็นชอบ'], ['no', 'ไม่อนุญาต']], 'yes')}${input('date', 'วันที่ลงนามบนกระดาษ', today(), 'type="date" required')}${input('note', 'ความเห็นของผู้ลงนาม (จำเป็นเมื่อไม่อนุมัติ)', '')}`, 'บันทึกผล')}` : '',
+        ${select('result', 'ผล', [['yes', i === r.steps.length - 1 ? 'อนุญาต' : 'ลงนาม / เห็นชอบ'], ['no', 'ไม่อนุญาต']], 'yes')}${input('date', 'วันที่ลงนามบนกระดาษ', today(), 'type="date" required')}${input('note', 'ความเห็นของผู้ลงนาม (จำเป็นเมื่อไม่อนุญาต)', '')}`, 'บันทึกผล')}` : '',
       i === last && i > 0 && canUndo ? '<p><button class="link danger" data-undo>ยกเลิกผลขั้นนี้ (กดผิด)</button></p>' : '',
     ].join('');
     return flowStep(state, i + 1, i === next || (missing && i !== next), s.role, status, body || '<p class="mute">ยังไม่มีข้อมูล</p>');
@@ -66,9 +66,9 @@ function flow({ repair: r, canEdit, canWork }, form) {
   const editable = canWork && (working || (done && !r.reportSteps.some((x) => x.result)));
   const results = done || r.status === 'กำลังซ่อม' ? `<ul class="plain">${r.items.map((x) => `<li><b>${esc(itemName(r, x))}</b> ${esc(x.action || '')}${x.result ? ' · ' + esc(x.result) : ''}${x.cost ? ' · ' + esc(baht(x.cost)) : ''}</li>`).join('')}</ul>` : '';
   const work = flowStep(done ? 'done' : working ? 'now' : 'todo', r.steps.length + 1, working, 'ดำเนินการซ่อม',
-    done ? 'ซ่อมเสร็จ ' + thaiDate(r.doneAt) : working ? r.status : open ? 'รออนุมัติ' : 'ไม่ได้ดำเนินการ',
+    done ? 'ซ่อมเสร็จ ' + thaiDate(r.doneAt) : working ? allowText(r.status) : open ? 'รออนุญาต' : 'ไม่ได้ดำเนินการ',
     results + factList([['ดำเนินการโดย', r.doneBy], ['ค่าใช้จ่ายรวม', baht(r.cost)], ['หมายเหตุ', r.workNote]])
-      + (editable ? (done ? `<details><summary>แก้ไขผลการซ่อม</summary>${workForm(r, form)}</details>` : workForm(r, form)) : done ? '' : '<p class="mute">บันทึกได้หลังอนุมัติแล้ว</p>'.repeat(working ? 0 : 1)));
+      + (editable ? (done ? `<details><summary>แก้ไขผลการซ่อม</summary>${workForm(r, form)}</details>` : workForm(r, form)) : done ? '' : '<p class="mute">บันทึกได้หลังได้รับอนุญาตแล้ว</p>'.repeat(working ? 0 : 1)));
   return signing.join('') + work + reportFlow(r, canEdit, form);
 }
 
@@ -123,7 +123,7 @@ function techJob(data, form) {
       <ul class="plain">${r.items.map((x) => `<li><b>${esc(itemName(r, x))}</b><br>${esc(x.symptom)}</li>`).join('')}</ul>
       <div id="photos" class="photos"></div><p>ผู้แจ้ง ${esc(r.name)}</p><p>${telLink(r.phone)}</p></div>
     ${jobCard(data, form)}
-    <div class="card"><h2>ซ่อม</h2>${working && data.canWork ? workForm(r, form) : `<p class="mute">${OPEN.includes(r.status) ? 'รอผู้อำนวยการอนุญาต ยังไม่ต้องเริ่มซ่อม' : esc(r.status)}</p>`}</div>`;
+    <div class="card"><h2>ซ่อม</h2>${working && data.canWork ? workForm(r, form) : `<p class="mute">${OPEN.includes(r.status) ? 'รอผู้อำนวยการอนุญาต ยังไม่ต้องเริ่มซ่อม' : esc(allowText(r.status))}</p>`}</div>`;
   loadPhotos(r);
 }
 

@@ -107,7 +107,10 @@ function creditHtml(c, split) {
   const building = c.kind === 'building';
   const rows = c.items.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td class="mid">${esc(x.qty)}</td><td class="mid">${esc(x.unit)}</td><td class="num">${priced(x) ? money2(x.price) : ''}</td><td class="num">${priced(x) ? money2(x.qty * x.price) : ''}</td></tr>`).join('');
   const goods = `<table><thead><tr><th>ที่</th><th>รายการ</th><th>จำนวน</th><th>หน่วย</th><th>ราคาต่อหน่วย</th><th>จำนวนเงิน</th></tr></thead><tbody>${rows}<tr><td colspan="5"><b>รวมทั้งสิ้น</b> (${c.total === '' ? dots(50) : bahtText(c.total)})</td><td class="num"><b>${c.total === '' ? '' : money2(c.total)}</b></td></tr></tbody></table>`;
-  const jobs = c.repairs.map((no, i) => `<div>${i + 1}) ${esc(no)}</div>`).join('');
+  const jobs = c.repairs.map((no, i) => {
+    const r = db.repairs.find((x) => x.no === no);
+    return `<div>${i + 1}) ${esc(no)}${r ? ' ' + esc(place(r)) : ''}</div>`;
+  }).join('');
   const boxTitle = (s) => (s.role === 'ผู้อำนวยการโรงเรียน' ? 'ความเห็นชอบของผู้อำนวยการ' : 'ความเห็น' + s.role);
   const cell = (s) => (s.role === 'ผู้อำนวยการโรงเรียน'
     ? `<div class="cell wide"><div><b>${boxTitle(s)}</b><br>${memoBox()}อนุญาต<br>${memoBox()}ไม่อนุญาต เพราะ ${dots(22)}</div>${memoSign(s.name, memoTitle(s))}</div>`

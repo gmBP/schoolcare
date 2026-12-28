@@ -1045,8 +1045,8 @@ function signStep_(token, no, index, input) {
     Object.assign(steps[next], { result: input.result, date: date, note: text_(input.note, 'หมายเหตุ', 300, !approve), by: me.email });
     r.steps = JSON.stringify(steps);
     r.status = !approve ? REPAIR.REJECTED : next === steps.length - 1 ? REPAIR.APPROVED : REPAIR.SIGNING;
-    if (r.status === REPAIR.APPROVED) setAssetStatus_(r, me.email, () => 'ชำรุด', 'อนุมัติซ่อม');
-    return [approve ? 'ลงนามแล้ว' : 'ไม่อนุมัติ', steps[next].role + ' ' + date + (steps[next].note ? ' · ' + steps[next].note : '')];
+    if (r.status === REPAIR.APPROVED) setAssetStatus_(r, me.email, () => 'ชำรุด', 'อนุญาตให้ซ่อม');
+    return [approve ? 'ลงนามแล้ว' : 'ไม่อนุญาต', steps[next].role + ' ' + date + (steps[next].note ? ' · ' + steps[next].note : '')];
   });
 }
 
@@ -1100,7 +1100,7 @@ const signed_ = (r) => json_(r.reportSteps, []).some((s) => s.result);
 function workRepair_(token, no, input) {
   return updateRepair_(token, no, canWork_, (r, me) => {
     const open = r.status === REPAIR.APPROVED || r.status === REPAIR.WORKING;
-    if (!open && !(r.status === REPAIR.DONE && !signed_(r))) throw userError_(r.status === REPAIR.DONE ? 'รายงานผลเริ่มลงนามแล้ว แก้งานซ่อมไม่ได้' : 'บันทึกงานได้หลังอนุมัติแล้ว');
+    if (!open && !(r.status === REPAIR.DONE && !signed_(r))) throw userError_(r.status === REPAIR.DONE ? 'รายงานผลเริ่มลงนามแล้ว แก้งานซ่อมไม่ได้' : 'บันทึกงานได้หลังได้รับอนุญาตแล้ว');
     const done = input.done === 'yes';
     const sent = Array.isArray(input.items) ? input.items : [];
     const items = json_(r.items, []).map((item, i) => {

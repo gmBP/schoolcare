@@ -199,7 +199,7 @@ test('ข้อมูลแจ้งซ่อมไม่ถูกต้อง�
 test('ลงนามตามลำดับ ข้ามขั้นหรือกดซ้ำไม่ได้ ครบแล้วจึงบันทึกงาน', () => {
   const { app, token, no, asset } = reported();
   const yes = { result: 'yes', date: '2026-12-24' };
-  assert.throws(() => app.run('workRepair', token, no, {}), /หลังอนุมัติ/);
+  assert.throws(() => app.run('workRepair', token, no, {}), /หลังได้รับอนุญาต/);
   // ขั้นผู้แจ้งเสร็จตั้งแต่ส่ง บันทึกซ้ำหรือยกเลิกไม่ได้
   assert.equal(app.run('getRepair', token, no).repair.steps[0].result, 'yes');
   assert.throws(() => app.run('undoStep', token, no), /ไม่มีขั้น/);

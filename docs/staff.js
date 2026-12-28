@@ -140,8 +140,8 @@ const personName = (email) => (db.people.find((p) => p.email === email) || { nam
 /** คอลัมน์บนจอกว้างตามต้นแบบ จอแคบเรียงลงมา */
 const cols = (kind, ...list) => `<div class="cols ${kind}">${list.map((x) => `<div class="col">${x}</div>`).join('')}</div>`;
 /** ประวัติแบบรายการ อ่านได้ในคอลัมน์แคบ */
-const timeline = (history) => history.map((h) => `<div class="item"><div class="row"><b>${esc(h.action)}</b><span class="mute">${esc(h.at.slice(0, 16))}</span></div>
-  <div>${esc(h.detail)}</div><div class="mute">${esc(personName(h.who))}</div></div>`).join('') || '<p class="mute">ยังไม่มีข้อมูล</p>';
+const timeline = (history) => history.map((h) => `<div class="item"><div class="row"><b>${esc(allowText(h.action))}</b><span class="mute">${esc(h.at.slice(0, 16))}</span></div>
+  <div>${esc(allowText(h.detail))}</div><div class="mute">${esc(personName(h.who))}</div></div>`).join('') || '<p class="mute">ยังไม่มีข้อมูล</p>';
 const json = (s) => { try { return JSON.parse(s) || {}; } catch (e) { return {}; } };
 
 const STRUCTURE = ['ฐานราก', 'เสาและคาน', 'พื้น', 'ผนัง', 'โครงหลังคา', 'วัสดุมุง', 'ฝ้าเพดาน', 'บันได'];
@@ -216,7 +216,7 @@ const VIEWS = {
         const list = pending.filter((r) => KIND[r.kind] === k);
         return `<tr><td>${esc(k.area)}</td><td>${list.length}</td><td>${list.filter((r) => OPEN.includes(r.status)).length}</td><td>${urgent(list)}</td></tr>`;
       });
-      $('#view').innerHTML = cols('c2', listCard('งานที่รอลงนามและอนุมัติ', waiting, true), `<div class="card"><h2>สรุปตามสายงาน</h2>${table(['สาย', 'ค้าง', 'รอลงนาม', 'เร่งด่วน'], byArea)}</div>`);
+      $('#view').innerHTML = cols('c2', listCard('งานที่รอลงนาม', waiting, true), `<div class="card"><h2>สรุปตามสายงาน</h2>${table(['สาย', 'ค้าง', 'รอลงนาม', 'เร่งด่วน'], byArea)}</div>`);
       return;
     }
     const jobs = queue(pending);

@@ -15,7 +15,7 @@ const signed_ = (r) => json_(r.reportSteps, []).some((s) => s.result);
 function workRepair_(token, no, input) {
   return updateRepair_(token, no, canWork_, (r, me) => {
     const open = r.status === REPAIR.APPROVED || r.status === REPAIR.WORKING;
-    if (!open && !(r.status === REPAIR.DONE && !signed_(r))) throw userError_(r.status === REPAIR.DONE ? 'รายงานผลเริ่มลงนามแล้ว แก้งานซ่อมไม่ได้' : 'บันทึกงานได้หลังอนุมัติแล้ว');
+    if (!open && !(r.status === REPAIR.DONE && !signed_(r))) throw userError_(r.status === REPAIR.DONE ? 'รายงานผลเริ่มลงนามแล้ว แก้งานซ่อมไม่ได้' : 'บันทึกงานได้หลังได้รับอนุญาตแล้ว');
     const done = input.done === 'yes';
     const sent = Array.isArray(input.items) ? input.items : [];
     const items = json_(r.items, []).map((item, i) => {
