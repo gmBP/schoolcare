@@ -182,7 +182,7 @@ details summary{cursor:pointer;color:var(--od);margin-bottom:10px}
 .jobtile b{font-size:1.4rem}.jobtile .step{font-weight:700;color:var(--od)}
 .materials{grid-column:1/-1;display:flex;flex-direction:column;gap:8px}
 .materials>div{display:flex;flex-direction:column;gap:12px}.materials>button{align-self:flex-start}
-.material{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.material input{min-width:0}.material input[name=name]{grid-column:1/-1}
+.material{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.material input{min-width:0}.material input[name=name]{grid-column:1/-1}.material.noprice{grid-template-columns:repeat(2,minmax(0,1fr))}
 /* ใบงานซ่อม A4 */
 .sheet.job{padding:1.5cm 1.5cm 1.5cm 2cm;line-height:1.08;gap:7px}
 .jobhead{display:flex;justify-content:space-between;gap:12px}.job h1{color:#000;font:700 24pt/1 "TH Sarabun New",Sarabun,sans-serif;margin:0}

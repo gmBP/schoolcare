@@ -321,9 +321,8 @@ test('ช่างเห็นงานที่มอบหมายให้�
   assert.equal(app.run('staffLoad', tech).repairs.length, 0);
   app.run('planRepair', token, no, { assignee: 'ช่างอาคาร' });
   assert.equal(app.run('staffLoad', tech).repairs.length, 1);
-  const got = app.run('saveFinding', tech, no, { detail: 'คอมเพรสเซอร์เสีย', proposal: 'ซื้อวัสดุ/อะไหล่', materials: [{ name: 'คอมเพรสเซอร์', qty: '1', unit: 'ตัว', price: '5600' }, { name: '' }] });
-  assert.equal(got.repair.finding.total, '5600');
-  assert.equal(got.repair.estimate, '5600');
+  const got = app.run('saveFinding', tech, no, { detail: 'คอมเพรสเซอร์เสีย', proposal: 'ซื้อวัสดุ/อะไหล่', materials: [{ name: 'คอมเพรสเซอร์', qty: '1', unit: 'ตัว' }, { name: '' }] });
+  assert.deepEqual(got.repair.finding.materials, [{ name: 'คอมเพรสเซอร์', qty: '1', unit: 'ตัว' }]);
   assert.throws(() => app.run('signStep', tech, no, 1, { result: 'yes' }), /สิทธิ์/);
   app.run('planRepair', token, no, { assignee: 'คนอื่น' });
   assert.throws(() => app.run('getRepair', tech, no), /ไม่พบ/);
@@ -351,4 +350,20 @@ test('อค.03: ออกได้ทันทีที่เสนอซื้
   app.run('advanceCredit', token, id, { to: 'received' });
   assert.equal(app.run('advanceCredit', token, id, { to: 'paid' }).credits[0].status, 'ชำระแล้ว');
   assert.throws(() => app.run('cancelCredit', token, id, 'x'), /ยกเลิกไม่ได้/);
+});
+
+test('อค.03: ร้านเป็นผู้ระบุราคา ออกใบโดยเว้นราคาได้ และต้องกรอกครบก่อนชำระ', () => {
+  const { app, token, no } = reported();
+  app.run('saveFinding', token, no, { detail: 'น้ำยาหมด', proposal: 'ซื้อวัสดุ/อะไหล่', materials: [{ name: 'น้ำยา', qty: '2', unit: 'ชุด' }] });
+  const made = app.run('saveCredit', token, { kind: 'asset', supplier: 'ร้านทดสอบ', repairs: [no], items: [{ name: 'น้ำยา', qty: '2', unit: 'ชุด', price: '' }] });
+  const id = made.created;
+  const find = (db) => db.credits.find((c) => c.no === id);
+  assert.equal(find(made).total, '');
+  signAll(app, token, no);
+  [0, 1, 2].forEach((i) => app.run('signCredit', token, id, i, { result: 'yes' }));
+  app.run('advanceCredit', token, id, { to: 'received' });
+  assert.throws(() => app.run('advanceCredit', token, id, { to: 'paid' }), /ราคา/);
+  assert.equal(find(app.run('priceCredit', token, id, { price0: '450' })).total, '900');
+  app.run('advanceCredit', token, id, { to: 'paid' });
+  assert.throws(() => app.run('priceCredit', token, id, { price0: '1' }), /แก้ราคาไม่ได้/);
 });

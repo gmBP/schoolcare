@@ -252,23 +252,20 @@ function planRepair_(token, no, input) {
 function saveFinding_(token, no, input) {
   return updateRepair_(token, no, canWork_, (r, me) => {
     if (!isOpen_(r) && r.status !== REPAIR.APPROVED && r.status !== REPAIR.WORKING) throw userError_('งานนี้ปิดแล้ว แก้ผลตรวจไม่ได้');
-    const money = (n) => Math.round(n * 100) / 100;
     const materials = (Array.isArray(input.materials) ? input.materials : []).filter((m) => String(m.name || '').trim()).map((m) => ({
-      name: text_(m.name, 'รายการวัสดุ', 150), qty: number_(m.qty, 'จำนวน'), unit: text_(m.unit, 'หน่วย', 30), price: number_(m.price, 'ราคาต่อหน่วย'),
+      name: text_(m.name, 'รายการวัสดุ', 150), qty: number_(m.qty, 'จำนวน'), unit: text_(m.unit, 'หน่วย', 30),
     }));
     if (materials.length > 10) throw userError_('รายการวัสดุได้ไม่เกิน 10 รายการ');
-    const total = money(materials.reduce((sum, m) => sum + (Number(m.qty) || 0) * (Number(m.price) || 0), 0));
     const finding = {
       cause: input.cause ? oneOf_(input.cause, CAUSES, 'สาเหตุ') : '',
       detail: text_(input.detail, 'ผลตรวจ', 500, true),
       proposal: oneOf_(input.proposal, PROPOSALS, 'วิธีซ่อมที่เสนอ'),
-      materials: materials, total: total ? String(total) : '',
+      materials: materials,
       date: dateBetween_(input.date, r.createdAt.slice(0, 10), 'วันที่ตรวจ'),
     };
     if (r.kind !== 'asset' && finding.proposal === PROPOSALS[3]) throw userError_('เสนอจำหน่ายใช้กับครุภัณฑ์เท่านั้น');
     r.finding = JSON.stringify(finding);
-    if (total && isOpen_(r)) r.estimate = String(total); // ลงนามครบแล้วไม่แก้ตัวเลขที่อนุญาตไป
-    return ['ผลตรวจหน้างาน', finding.proposal + (total ? ' · ' + total + ' บาท' : '')];
+    return ['ผลตรวจหน้างาน', finding.proposal];
   });
 }
 

@@ -3,6 +3,8 @@ const canCredit = () => db.me.editBuildings || db.me.editAssets;
 const canCreditKind = (kind) => (kind === 'asset' ? db.me.editAssets : db.me.editBuildings);
 const money2 = (n) => Number(n).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const creditTag = (s) => `<span class="tag ${{ ชำระแล้ว: '', อนุญาตแล้ว: '', ได้รับของแล้ว: 'wait', ไม่อนุญาต: 'bad', ยกเลิก: 'off' }[s] ?? 'wait'}">${esc(s)}</span>`;
+const priced = (x) => x.price !== '' && x.price !== undefined;
+const baht2 = (n) => (n === '' ? 'รอราคา' : money2(n));
 const findCredit = (no) => db.credits.find((c) => c.no === no);
 
 /** จำนวนเงินเป็นตัวหนังสือ */
@@ -31,14 +33,14 @@ VIEWS.credits = () => {
   const owed = {};
   db.credits.filter((c) => ['อนุญาตแล้ว', 'ได้รับของแล้ว'].includes(c.status)).forEach((c) => { owed[c.supplier] = (owed[c.supplier] || 0) + Number(c.total); });
   const rows = db.credits.map((c) => `<tr><td class="nowrap"><button class="link" data-credit="${esc(c.no)}">${esc(c.no)}</button><br><span class="mute">${esc(thaiDate(c.createdAt))}</span></td>
-    <td>${esc(c.supplier)}<br><span class="mute">${KIND[c.kind].label} · ${c.repairs.length} งาน</span></td><td>${money2(c.total)}</td><td>${creditTag(c.status)}</td></tr>`);
+    <td>${esc(c.supplier)}<br><span class="mute">${KIND[c.kind].label} · ${c.repairs.length} งาน</span></td><td>${baht2(c.total)}</td><td>${creditTag(c.status)}</td></tr>`);
   $('#view').innerHTML = `<div class="card"><div class="row"><h1>ขอเครดิตสินค้า อค.03</h1><div><button data-go="repairs">กลับ</button> ${canCredit() ? '<button class="primary" data-newcredit="">ออกใบใหม่</button>' : ''}</div></div>
       <p class="mute">งานที่รอออกใบ ${db.buyable.length} งาน (ลงรายการอะไหล่หรือเสนอซื้อแล้ว)</p></div>
     ${cols('c2', `<div class="card"><h2>ใบขอเครดิต</h2><div class="stack">${table(['เลขที่', 'ผู้ให้เครดิต', 'บาท', 'สถานะ'], rows)}</div></div>`,
     `<div class="card"><h2>ยอดค้างชำระ</h2>${table(['ผู้ให้เครดิต', 'บาท'], Object.entries(owed).map(([name, sum]) => `<tr><td>${esc(name)}</td><td>${money2(sum)}</td></tr>`))}</div>`)}`;
 };
 
-const creditRow = (x, i) => `<div class="material" data-material><input name="name" value="${esc(x.name || '')}" placeholder="${i + 1}. รายการ" aria-label="รายการที่ ${i + 1}"><input name="qty" value="${esc(x.qty || '')}" placeholder="จำนวน" inputmode="decimal" aria-label="จำนวน"><input name="unit" value="${esc(x.unit || '')}" placeholder="หน่วย" aria-label="หน่วย"><input name="price" value="${esc(x.price || '')}" placeholder="ราคา/หน่วย" inputmode="decimal" aria-label="ราคาต่อหน่วย"></div>`;
+const creditRow = (x, i) => `<div class="material" data-material><input name="name" value="${esc(x.name || '')}" placeholder="${i + 1}. รายการ" aria-label="รายการที่ ${i + 1}"><input name="qty" value="${esc(x.qty || '')}" placeholder="จำนวน" inputmode="decimal" aria-label="จำนวน"><input name="unit" value="${esc(x.unit || '')}" placeholder="หน่วย" aria-label="หน่วย"><input name="price" value="${esc(x.price || '')}" placeholder="ราคา (ร้านระบุ)" inputmode="decimal" aria-label="ราคาต่อหน่วย"></div>`;
 
 VIEWS.creditNew = () => {
   const kinds = Object.keys(KIND).filter(canCreditKind);
@@ -51,7 +53,7 @@ VIEWS.creditNew = () => {
     ${jobs.length ? `<form data-credit-new="${kind}">${cols('half', `<div class="card"><h2>1 · เลือกงาน (ไม่เกิน 9)</h2>
       ${jobs.map((r) => `<label class="pick"><input type="checkbox" data-buy="${esc(r.no)}"><span><b>${esc(r.no)}</b> ${esc(place(r))}<br><span class="mute">${esc(r.detail)}</span></span></label>`).join('')}</div>`,
     `<div class="card"><h2>2 · ร้านและรายการ</h2><div class="fields">${orNew('supplier', 'ผู้ให้เครดิตสินค้า', suppliers, '', 'ร้าน', 'เลือกร้าน', 'required')}${input('requester', 'ชื่อผู้ขอ', officer)}
-      <div class="materials"><span>รายการสินค้า (ดึงจากผลตรวจเมื่อเลือกงาน แก้ได้)</span><div id="rows">${creditRow({}, 0)}</div><button type="button" data-addrow>เพิ่มรายการ</button></div></div>
+      <div class="materials"><span>รายการสินค้า (ดึงจากผลตรวจเมื่อเลือกงาน แก้ได้ · ราคาเว้นว่างไว้ให้ร้านเขียนในใบที่พิมพ์)</span><div id="rows">${creditRow({}, 0)}</div><button type="button" data-addrow>เพิ่มรายการ</button></div></div>
       <button class="primary">ออกใบ อค.03</button></div>`)}</form>`
     : '<div class="card"><p class="mute">ยังไม่มีงานที่ขอเครดิตได้ ลงรายการอะไหล่ในผลตรวจของงานซ่อมก่อน</p></div>'}`;
 };
@@ -92,8 +94,9 @@ VIEWS.credit = () => {
     date ? 'done' : c.status === from ? 'now' : 'todo', c.steps.length + i + 1, c.status === from, title, date ? thaiDate(date) : c.status === from ? 'รอบันทึก' : 'ยังไม่ถึง',
     c.status === from && can ? form('advanceCredit', `<input type="hidden" name="to" value="${to}">${input('date', 'วันที่', today(), 'type="date" required')}`, button) : '')).join('');
   $('#view').innerHTML = `<div class="card row"><div><h1>${esc(c.no)}</h1><p>${creditTag(c.status)}</p>${waiting.length ? `<p class="mute">ผู้อำนวยการอนุญาตใบนี้ได้หลังอนุญาต อค.04: ${waiting.map(esc).join(', ')}</p>` : ''}</div><div><button data-go="credits">กลับ</button> <button class="primary" data-creditmemo>ดูและพิมพ์ อค.03</button></div></div>
-    ${cols('c2', `<div class="card"><h2>${esc(c.supplier)}</h2>${table(['รายการ', 'จำนวน', 'ราคา/หน่วย', 'บาท'], c.items.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.qty)} ${esc(x.unit)}</td><td>${money2(x.price)}</td><td>${money2(x.qty * x.price)}</td></tr>`))}
-      <p><b>รวม ${money2(c.total)} บาท</b></p><p>งานแจ้งซ่อม ${c.repairs.map((n) => `<button class="link" data-repair="${esc(n)}">${esc(n)}</button>`).join(' ')}</p></div>`,
+    ${cols('c2', `<div class="card"><h2>${esc(c.supplier)}</h2>${table(['รายการ', 'จำนวน', 'ราคา/หน่วย', 'บาท'], c.items.map((x) => `<tr><td>${esc(x.name)}</td><td>${esc(x.qty)} ${esc(x.unit)}</td><td>${priced(x) ? money2(x.price) : '-'}</td><td>${priced(x) ? money2(x.qty * x.price) : '-'}</td></tr>`))}
+      <p><b>${c.total === '' ? 'รอราคาจากร้าน' : 'รวม ' + money2(c.total) + ' บาท'}</b></p>
+      ${can && !['ชำระแล้ว', 'ไม่อนุญาต', 'ยกเลิก'].includes(c.status) ? `<details ${c.total === '' && c.printedAt ? 'open' : ''}><summary>กรอกราคาจากร้าน</summary>${form('priceCredit', c.items.map((x, i) => input('price' + i, `${x.name} (ต่อ${x.unit || 'หน่วย'})`, x.price, 'inputmode="decimal"')).join(''), 'บันทึกราคา')}</details>` : ''}<p>งานแจ้งซ่อม ${c.repairs.map((n) => `<button class="link" data-repair="${esc(n)}">${esc(n)}</button>`).join(' ')}</p></div>`,
     `<div class="card"><h2>ลำดับการดำเนินการ</h2><ol class="flow">${steps}${after}</ol>
       ${can && (open || c.status === 'อนุญาตแล้ว') ? `<details><summary>ยกเลิกใบนี้</summary>${form('cancelCredit', input('reason', 'เหตุผล', '', 'required'), 'ยกเลิกใบ')}</details>` : ''}</div>`)}`;
 };
@@ -102,8 +105,8 @@ VIEWS.credit = () => {
 function creditHtml(c, split) {
   const k = KIND[c.kind];
   const building = c.kind === 'building';
-  const rows = c.items.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td class="mid">${esc(x.qty)}</td><td class="mid">${esc(x.unit)}</td><td class="num">${money2(x.price)}</td><td class="num">${money2(x.qty * x.price)}</td></tr>`).join('');
-  const goods = `<table><thead><tr><th>ที่</th><th>รายการ</th><th>จำนวน</th><th>หน่วย</th><th>ราคาต่อหน่วย</th><th>จำนวนเงิน</th></tr></thead><tbody>${rows}<tr><td colspan="5"><b>รวมทั้งสิ้น</b> (${bahtText(c.total)})</td><td class="num"><b>${money2(c.total)}</b></td></tr></tbody></table>`;
+  const rows = c.items.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td class="mid">${esc(x.qty)}</td><td class="mid">${esc(x.unit)}</td><td class="num">${priced(x) ? money2(x.price) : ''}</td><td class="num">${priced(x) ? money2(x.qty * x.price) : ''}</td></tr>`).join('');
+  const goods = `<table><thead><tr><th>ที่</th><th>รายการ</th><th>จำนวน</th><th>หน่วย</th><th>ราคาต่อหน่วย</th><th>จำนวนเงิน</th></tr></thead><tbody>${rows}<tr><td colspan="5"><b>รวมทั้งสิ้น</b> (${c.total === '' ? dots(50) : bahtText(c.total)})</td><td class="num"><b>${c.total === '' ? '' : money2(c.total)}</b></td></tr></tbody></table>`;
   const jobs = c.repairs.map((no, i) => `<div>${i + 1}) ${esc(no)}</div>`).join('');
   const boxTitle = (s) => (s.role === 'ผู้อำนวยการโรงเรียน' ? 'ความเห็นชอบของผู้อำนวยการ' : 'ความเห็น' + s.role);
   const cell = (s) => (s.role === 'ผู้อำนวยการโรงเรียน'

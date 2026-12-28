@@ -74,7 +74,7 @@ function actions_() {
     userRequestCode: userRequestCode_, userVerifyCode: userVerifyCode_, submitRepair: submitRepair_, getMyRepairs: getMyRepairs_,
     // เจ้าหน้าที่
     getRepair: getRepair_, getRepairPhoto: getRepairPhoto_, planRepair: planRepair_, saveFinding: saveFinding_, removeTech: removeTech_,
-    saveCredit: saveCredit_, markCreditPrinted: markCreditPrinted_, signCredit: signCredit_, undoCredit: undoCredit_, advanceCredit: advanceCredit_, cancelCredit: cancelCredit_, markPrinted: markPrinted_,
+    saveCredit: saveCredit_, markCreditPrinted: markCreditPrinted_, signCredit: signCredit_, undoCredit: undoCredit_, advanceCredit: advanceCredit_, priceCredit: priceCredit_, cancelCredit: cancelCredit_, markPrinted: markPrinted_,
     signStep: signStep_, undoStep: undoStep_, cancelRepair: cancelRepair_, workRepair: workRepair_, signReport: signReport_, undoReport: undoReport_, saveSigners: saveSigners_,
     staffSignIn: staffSignIn_, staffRequestCode: staffRequestCode_, staffVerifyCode: staffVerifyCode_,
     staffChangePassword: staffChangePassword_, staffSetPassword: staffSetPassword_,
@@ -1006,23 +1006,20 @@ function planRepair_(token, no, input) {
 function saveFinding_(token, no, input) {
   return updateRepair_(token, no, canWork_, (r, me) => {
     if (!isOpen_(r) && r.status !== REPAIR.APPROVED && r.status !== REPAIR.WORKING) throw userError_('งานนี้ปิดแล้ว แก้ผลตรวจไม่ได้');
-    const money = (n) => Math.round(n * 100) / 100;
     const materials = (Array.isArray(input.materials) ? input.materials : []).filter((m) => String(m.name || '').trim()).map((m) => ({
-      name: text_(m.name, 'รายการวัสดุ', 150), qty: number_(m.qty, 'จำนวน'), unit: text_(m.unit, 'หน่วย', 30), price: number_(m.price, 'ราคาต่อหน่วย'),
+      name: text_(m.name, 'รายการวัสดุ', 150), qty: number_(m.qty, 'จำนวน'), unit: text_(m.unit, 'หน่วย', 30),
     }));
     if (materials.length > 10) throw userError_('รายการวัสดุได้ไม่เกิน 10 รายการ');
-    const total = money(materials.reduce((sum, m) => sum + (Number(m.qty) || 0) * (Number(m.price) || 0), 0));
     const finding = {
       cause: input.cause ? oneOf_(input.cause, CAUSES, 'สาเหตุ') : '',
       detail: text_(input.detail, 'ผลตรวจ', 500, true),
       proposal: oneOf_(input.proposal, PROPOSALS, 'วิธีซ่อมที่เสนอ'),
-      materials: materials, total: total ? String(total) : '',
+      materials: materials,
       date: dateBetween_(input.date, r.createdAt.slice(0, 10), 'วันที่ตรวจ'),
     };
     if (r.kind !== 'asset' && finding.proposal === PROPOSALS[3]) throw userError_('เสนอจำหน่ายใช้กับครุภัณฑ์เท่านั้น');
     r.finding = JSON.stringify(finding);
-    if (total && isOpen_(r)) r.estimate = String(total); // ลงนามครบแล้วไม่แก้ตัวเลขที่อนุญาตไป
-    return ['ผลตรวจหน้างาน', finding.proposal + (total ? ' · ' + total + ' บาท' : '')];
+    return ['ผลตรวจหน้างาน', finding.proposal];
   });
 }
 
@@ -1206,6 +1203,24 @@ function creditSteps_(kind) {
   });
 }
 
+/** ยอดรวม ว่างไว้ถ้าร้านยังไม่ได้ระบุราคาครบทุกรายการ */
+function creditTotal_(items) {
+  if (items.some((m) => m.price === '')) return '';
+  return String(Math.round(items.reduce((sum, m) => sum + Number(m.qty) * Number(m.price), 0) * 100) / 100);
+}
+
+/** ราคาที่ร้านระบุ กรอกหรือแก้ได้จนกว่าจะชำระเงิน */
+function priceCredit_(token, no, input) {
+  return updateCredit_(token, no, (c) => {
+    if (creditDead_(c) || c.status === CREDIT.PAID) throw userError_('ใบนี้ชำระแล้วหรือปิดแล้ว แก้ราคาไม่ได้');
+    const items = json_(c.items, []);
+    items.forEach((m, i) => { m.price = number_(input['price' + i], 'ราคาต่อหน่วย'); });
+    c.items = JSON.stringify(items);
+    c.total = creditTotal_(items);
+    return ['ราคาจากร้าน', c.total ? c.total + ' บาท' : 'ยังไม่ครบทุกรายการ'];
+  });
+}
+
 function saveCredit_(token, input) {
   const kind = oneOf_(input.kind, Object.keys(KIND), 'สายงาน');
   const me = requireEdit_(token, KIND[kind].area);
@@ -1217,8 +1232,8 @@ function saveCredit_(token, input) {
     name: text_(m.name, 'รายการ', 150), qty: number_(m.qty, 'จำนวน'), unit: text_(m.unit, 'หน่วย', 30), price: number_(m.price, 'ราคาต่อหน่วย'),
   }));
   if (!items.length || items.length > 30) throw userError_('ระบุรายการสินค้า 1 ถึง 30 รายการ');
-  if (items.some((m) => !(Number(m.qty) > 0) || m.price === '')) throw userError_('ทุกรายการต้องมีจำนวนและราคาต่อหน่วย');
-  const total = Math.round(items.reduce((sum, m) => sum + Number(m.qty) * Number(m.price), 0) * 100) / 100;
+  if (items.some((m) => !(Number(m.qty) > 0))) throw userError_('ทุกรายการต้องมีจำนวน');
+  const total = creditTotal_(items);
 
   let no;
   withLock_(() => {
@@ -1230,8 +1245,8 @@ function saveCredit_(token, input) {
     });
     no = nextNo_('อค.03', credits.map((c) => c.no));
     append_('credits', { no: no, createdAt: now_(), updatedAt: now_(), kind: kind, status: CREDIT.NEW, supplier: supplier, requester: requester,
-      repairs: JSON.stringify(nos), items: JSON.stringify(items), total: String(total), steps: JSON.stringify(creditSteps_(kind)) });
-    log_(no, me.email, 'ออกใบขอเครดิต', supplier + ' ' + total + ' บาท');
+      repairs: JSON.stringify(nos), items: JSON.stringify(items), total: total, steps: JSON.stringify(creditSteps_(kind)) });
+    log_(no, me.email, 'ออกใบขอเครดิต', supplier + (total && ' ' + total + ' บาท'));
   });
   return Object.assign(staffLoad_(token), { created: no });
 }
@@ -1301,6 +1316,7 @@ function advanceCredit_(token, no, input) {
   return updateCredit_(token, no, (c) => {
     const date = dateBetween_(input.date, c.createdAt.slice(0, 10), 'วันที่');
     if (c.status === CREDIT.APPROVED && input.to === 'received') { c.status = CREDIT.RECEIVED; c.receivedAt = date; return ['รับของแล้ว', date]; }
+    if (c.status === CREDIT.RECEIVED && input.to === 'paid' && creditTotal_(json_(c.items, [])) === '') throw userError_('กรอกราคาจากร้านให้ครบก่อนบันทึกชำระเงิน');
     if (c.status === CREDIT.RECEIVED && input.to === 'paid') { c.status = CREDIT.PAID; c.paidAt = date; return ['ชำระเงินแล้ว', date]; }
     throw userError_('สถานะเปลี่ยนไปแล้ว กรุณาเปิดรายการใหม่');
   });

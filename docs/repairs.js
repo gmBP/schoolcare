@@ -96,8 +96,8 @@ function reportFlow(r, canEdit, form) {
 
 const telLink = (phone) => (phone ? `<a class="button" href="tel:${esc(String(phone).replace(/[^\d+]/g, ''))}">โทรหาผู้แจ้ง</a>` : '');
 
-const materialRow = (x, i) => `<div class="material" data-material>
-  <input name="name" value="${esc(x.name || '')}" placeholder="${i + 1}. วัสดุ / อะไหล่ / ค่าจ้าง" aria-label="รายการที่ ${i + 1}"><input name="qty" value="${esc(x.qty || '')}" placeholder="จำนวน" inputmode="decimal" aria-label="จำนวน"><input name="unit" value="${esc(x.unit || '')}" placeholder="หน่วย" aria-label="หน่วย"><input name="price" value="${esc(x.price || '')}" placeholder="ราคา/หน่วย" inputmode="decimal" aria-label="ราคาต่อหน่วย"></div>`;
+const materialRow = (x, i) => `<div class="material noprice" data-material>
+  <input name="name" value="${esc(x.name || '')}" placeholder="${i + 1}. วัสดุ / อะไหล่ / ค่าจ้าง" aria-label="รายการที่ ${i + 1}"><input name="qty" value="${esc(x.qty || '')}" placeholder="จำนวน" inputmode="decimal" aria-label="จำนวน"><input name="unit" value="${esc(x.unit || '')}" placeholder="หน่วย" aria-label="หน่วย"></div>`;
 
 /** ใบงานกับผลตรวจ: พิมพ์ให้ช่าง แล้วคีย์กลับ หรือช่างที่ใช้มือถือได้กรอกเอง */
 function jobCard({ repair: r, canWork }, form) {
@@ -110,7 +110,7 @@ function jobCard({ repair: r, canWork }, form) {
     <div class="materials"><span>ของที่ต้องใช้ (ถ้ามี)</span><div>${rows}</div><button type="button" data-addmaterial>เพิ่มรายการ</button></div>`, 'บันทึกผลตรวจ');
   return `<div class="card"><h2>ใบงานและผลตรวจหน้างาน</h2><p>ช่าง: <b>${esc(r.assignee || 'ยังไม่ระบุ')}</b></p>
     <p><button type="button" class="primary" data-job>พิมพ์ใบงานให้ช่าง</button> ${telLink(r.phone)}</p>
-    ${f ? factList([['ตรวจเมื่อ', thaiDate(f.date)], ['สาเหตุ', f.cause], ['ผลตรวจ', f.detail], ['เสนอ', f.proposal], ['ค่าใช้จ่ายประมาณ', f.total && Number(f.total).toLocaleString('th-TH') + ' บาท']]) : ''}
+    ${f ? factList([['ตรวจเมื่อ', thaiDate(f.date)], ['สาเหตุ', f.cause], ['ผลตรวจ', f.detail], ['เสนอ', f.proposal]]) : ''}
     ${editable ? (f ? `<details><summary>แก้ไขผลตรวจ</summary>${fields()}</details>` : `<h3>คีย์ผลตรวจจากใบงาน</h3>${fields()}`) : f ? '' : '<p class="mute">ยังไม่มีผลตรวจ</p>'}</div>`;
 }
 
@@ -251,7 +251,7 @@ function jobHtml(r) {
   const part = (title, body) => `<section><h2>${title}</h2><div>${body}</div></section>`;
   const items = r.items.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(r.kind === 'asset' ? x.code : x.point)}</td><td>${esc(x.symptom)}</td></tr>`).join('');
   const m = f.materials || [];
-  const materials = [0, 1, 2].map((i) => m[i]).concat(m.slice(3)).map((x, i) => `<tr><td>${x ? i + 1 : ''}</td><td>${x ? esc(x.name) : ''}</td><td>${x ? esc(x.qty) : ''}</td><td>${x ? esc(x.unit) : ''}</td><td>${x ? money(x.price) : ''}</td><td>${x ? money(x.qty * x.price) : ''}</td></tr>`).join('');
+  const materials = [0, 1, 2].map((i) => m[i]).concat(m.slice(3)).map((x, i) => `<tr><td>${x ? i + 1 : ''}</td><td>${x ? esc(x.name) : ''}</td><td>${x ? esc(x.qty) : ''}</td><td>${x ? esc(x.unit) : ''}</td></tr>`).join('');
   const sign = (who, name) => `<div>ลงชื่อ ${dots(30)}<br>(${name ? esc(name) : dots(32)})<br>${who}<br>วันที่ ......../......../........</div>`;
   const qr = qrcode(0, 'M');
   qr.addData(new URL('staff.html#repair=' + encodeURIComponent(r.no), location.href).href);
@@ -264,7 +264,7 @@ function jobHtml(r) {
     ${part('2. การมอบหมาย', `<div class="pair">${field('มอบหมายช่าง', r.assignee)}${field('นัดตรวจวันที่', '')}</div><div>ความเร่งด่วน ${tick(r.urgency === 'ปกติ', 'ปกติ')}${tick(r.urgency === 'เร่งด่วน', 'ด่วน')}${tick(false, 'อันตราย ต้องตัดไฟหรือกั้นพื้นที่')}</div>`)}
     ${part('3. ผลตรวจหน้างาน (ช่าง)', `<div>สาเหตุ ${db.lists.causes.map((c) => tick(f.cause === c, c)).join('')}</div>${field('รายละเอียด', f.detail)}${f.detail ? '' : field('', '')}
       <div>วิธีซ่อมที่เสนอ ${db.lists.proposals.filter((p, i) => r.kind === 'asset' || i < 3).map((p) => tick(f.proposal === p, p)).join('')}</div>
-      <table class="mat"><tr><th>ที่</th><th>รายการ (วัสดุ / อะไหล่ / ค่าจ้าง)</th><th>จำนวน</th><th>หน่วย</th><th>ราคาต่อหน่วย</th><th>จำนวนเงิน</th></tr>${materials}</table>`)}
+      <table class="mat"><tr><th>ที่</th><th>รายการ (วัสดุ / อะไหล่ / ค่าจ้าง)</th><th>จำนวน</th><th>หน่วย</th></tr>${materials}</table>`)}
     ${part('4. ผลการซ่อม (กรอกหลังซ่อมเสร็จ)', `${field('การดำเนินการ', results.map((x) => x.action).join(', '))}${results.length ? '' : field('', '')}<div class="pair">${field('ซ่อมเสร็จวันที่', r.doneAt && thaiDate(r.doneAt))}${field('ค่าใช้จ่ายจริง (บาท)', money(r.cost))}</div>
       <div>ผลหลังซ่อม ${tick(results.length && results.every((x) => x.result === 'ใช้งานได้'), 'ใช้งานได้')}${tick(results.some((x) => x.result === 'ใช้งานไม่ได้'), 'ใช้งานไม่ได้')}</div>`)}
     <div class="signs">${sign('เจ้าหน้าที่ผู้มอบหมาย')}${sign('ช่างผู้ซ่อม', r.assignee)}${sign('ผู้แจ้งรับงาน', r.name)}</div></div>`;
@@ -368,7 +368,7 @@ function repairSubmit(form, f, button) {
   busy(button, async () => {
     if (action === 'saveFinding') {
       f.materials = [...form.querySelectorAll('[data-material]')].map((row) => Object.fromEntries([...row.querySelectorAll('input')].map((x) => [x.name, x.value.trim()])));
-      ['name', 'qty', 'unit', 'price'].forEach((k) => delete f[k]);
+      ['name', 'qty', 'unit'].forEach((k) => delete f[k]);
     }
     if (action === 'workRepair') {
       f.items = [...form.querySelectorAll('[data-item]')].map((box) => Object.fromEntries([...box.querySelectorAll('[name]')].map((x) => [x.name, x.value.trim()])));
