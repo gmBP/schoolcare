@@ -13,7 +13,7 @@ const signed_ = (r) => json_(r.reportSteps, []).some((s) => s.result);
 
 /** ช่างหรือเจ้าหน้าที่บันทึกงาน: กำลังซ่อม หรือ ซ่อมเสร็จ แก้ได้จนกว่ารายงานจะเริ่มลงนาม */
 function workRepair_(token, no, input) {
-  return updateRepair_(token, no, canWork_, (r, me) => {
+  const out = updateRepair_(token, no, canWork_, (r, me) => {
     const open = r.status === REPAIR.APPROVED || r.status === REPAIR.WORKING;
     if (!open && !(r.status === REPAIR.DONE && !signed_(r))) throw userError_(r.status === REPAIR.DONE ? 'รายงานผลเริ่มลงนามแล้ว แก้งานซ่อมไม่ได้' : 'บันทึกงานได้หลังได้รับอนุญาตแล้ว');
     const done = input.done === 'yes';
@@ -48,24 +48,28 @@ function workRepair_(token, no, input) {
       r.reportAt = now_();
     }
     // ผู้ลงนามรายงานคือชุดเดียวกับคำขอ ยกเว้นผู้แจ้ง
-    if (done) r.reportSteps = JSON.stringify(json_(r.steps, []).slice(1).map((s) => ({ role: s.role, name: s.name, title: s.title })));
+    if (done) r.reportSteps = JSON.stringify(json_(r.steps, []).slice(1).map((s) => ({ role: s.role, name: s.name, title: s.title, email: s.email })));
     // เสียเฉพาะรายการที่ยังใช้งานไม่ได้ เมื่อซ่อมเสร็จ
     setAssetStatus_(r, me.email, (x) => (done && x.result === RESULTS[0] ? 'ปกติ' : 'ชำรุด'), done ? 'ซ่อมเสร็จ' : 'อยู่ระหว่างซ่อม');
     return [r.status, items.map((x) => x.action).filter(Boolean).join(', ')];
   });
+  if (out.repair.reportNo) mailNext_(out.repair.reportNo);
+  return out;
 }
 
 /** บันทึกว่าผู้ลงนามขั้นถัดไปทราบรายงานแล้ว */
 function signReport_(token, no, index, input) {
-  return updateRepair_(token, no, editRight_, (r, me) => {
-    if (r.status !== REPAIR.DONE) throw userError_('ยังไม่มีรายงานผลให้ลงนาม');
-    const steps = json_(r.reportSteps, []);
-    const next = steps.findIndex((s) => !s.result);
-    if (next < 0 || next !== Number(index)) throw userError_('ลำดับเปลี่ยนไปแล้ว กรุณาเปิดรายการใหม่');
-    Object.assign(steps[next], { result: 'yes', date: dateBetween_(input.date, r.doneAt, 'วันที่ลงนาม'), note: text_(input.note, 'ความเห็น', 300), by: me.email });
-    r.reportSteps = JSON.stringify(steps);
-    return ['ลงนามรายงานผล', steps[next].role + ' ' + steps[next].date + (steps[next].note ? ' · ' + steps[next].note : '')];
-  });
+  const out = updateRepair_(token, no, editRight_, (r, me) => reportSign_(r, me, index, input));
+  mailNext_(out.repair.reportNo);
+  return out;
+}
+
+function reportSign_(r, me, index, input, online) {
+  if (r.status !== REPAIR.DONE) throw userError_('ยังไม่มีรายงานผลให้ลงนาม');
+  const steps = json_(r.reportSteps, []);
+  const done = takeStep_(steps, me, index, { result: 'yes', date: input.date, note: input.note }, (d) => dateBetween_(d, r.doneAt, 'วันที่ลงนาม'), online);
+  r.reportSteps = JSON.stringify(steps);
+  return ['ลงนามรายงานผล', stepText_(done.step)];
 }
 
 function undoReport_(token, no) {
@@ -73,7 +77,7 @@ function undoReport_(token, no) {
     const steps = json_(r.reportSteps, []);
     const last = steps.filter((s) => s.result).length - 1;
     if (last < 0) throw userError_('ไม่มีขั้นให้ยกเลิก');
-    ['result', 'date', 'note', 'by'].forEach((k) => delete steps[last][k]);
+    clearStep_(steps[last]);
     r.reportSteps = JSON.stringify(steps);
     return ['ยกเลิกผลลงนามรายงาน', steps[last].role];
   });

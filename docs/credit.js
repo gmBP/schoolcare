@@ -113,8 +113,8 @@ function creditHtml(c, split) {
   }).join('');
   const boxTitle = (s) => (s.role === 'ผู้อำนวยการโรงเรียน' ? 'ความเห็นชอบของผู้อำนวยการ' : 'ความเห็น' + s.role);
   const cell = (s) => (s.role === 'ผู้อำนวยการโรงเรียน'
-    ? `<div class="cell wide"><div><b>${boxTitle(s)}</b><br>${memoBox()}อนุญาต<br>${memoBox()}ไม่อนุญาต เพราะ ${dots(22)}</div>${memoSign(s.name, memoTitle(s))}</div>`
-    : `<div class="cell"><b>${esc(boxTitle(s))}</b><div>${memoBox()}เห็นควรอนุญาต<br>${memoBox()}ไม่ควร เพราะ ${dots(22)}</div>${memoSign(s.name, memoTitle(s))}</div>`);
+    ? `<div class="cell wide"><div><b>${boxTitle(s)}</b><br>${memoBox(s.online && s.result === 'yes')}อนุญาต<br>${memoBox(s.online && s.result === 'no')}ไม่อนุญาต เพราะ ${s.online && s.result === 'no' ? esc(s.note) : dots(22)}</div>${memoSign(s.name, memoTitle(s), s)}</div>`
+    : `<div class="cell"><b>${esc(boxTitle(s))}</b><div>${memoBox(s.online && s.result === 'yes')}เห็นควรอนุญาต<br>${memoBox(s.online && s.result === 'no')}ไม่ควร เพราะ ${s.online && s.result === 'no' ? esc(s.note) : dots(22)}</div>${memoSign(s.name, memoTitle(s), s)}</div>`);
   return `<div class="sheet credit">
       ${memoHead('อค.03', k.group, c.no, c.createdAt, 'ขอเครดิตสินค้า (' + c.supplier + ')', c)}
       <div class="just">ด้วย${k.unit} ${k.group} โรงเรียนบางพลีราษฎร์บำรุง มีความจำเป็นต้องดำเนินการขอเครดิตสินค้า เพื่อใช้ในการ${building ? 'ปรับปรุงซ่อมแซมอาคารสถานที่' : 'ซ่อมแซมครุภัณฑ์'} ตามรายการแจ้งซ่อม ดังนี้</div>
@@ -133,6 +133,7 @@ VIEWS.creditMemo = () => {
   const c = findCredit(page.no);
   $('#view').innerHTML = `<div class="card row noprint"><button data-credit="${esc(c.no)}">กลับ</button><button class="primary" data-printcredit>${canCreditKind(c.kind) ? 'พิมพ์เพื่อเสนอลงนาม' : 'พิมพ์'}</button></div>
     <div class="paper">${creditHtml(c, false)}</div>`;
+  stamp(c.no);
   // ยาวเกินหนึ่งหน้า ลดระยะบรรทัดก่อน ยังไม่พอจึงย้ายตารางไปแผ่นแนบ
   document.fonts.ready.then(() => {
     const sheet = $('.sheet');

@@ -19,11 +19,14 @@ class Sheet {
   constructor() { this.rows = []; this.max = 1000; }
   getLastRow() { return this.rows.findLastIndex((r) => r.some(Boolean)) + 1; }
   getMaxRows() { return this.max; }
+  getMaxColumns() { return this.columns || 26; }
+  insertColumnsAfter(at, n) { this.columns = at + n; }
   insertRowsAfter(_, n) { this.max += n; }
   deleteRow(r) { this.rows.splice(r - 1, 1); }
   getLastColumn() { return Math.max(0, ...this.rows.filter(Boolean).map((r) => r.length)); }
   setFrozenRows() {}
   getRange(row, col, height, width) {
+    if (col + width - 1 > this.getMaxColumns()) throw new Error('column out of bounds');
     if (row + height - 1 > this.max) throw new Error('range out of bounds');
     let text = false;
     const range = {

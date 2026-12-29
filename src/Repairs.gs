@@ -24,7 +24,7 @@ const json_ = (s, fallback) => { try { return JSON.parse(s) || fallback; } catch
 /** ลำดับลงนามที่ตั้งไว้ ถ้ายังไม่ตั้งใช้ค่าเริ่มต้น */
 function signers_(kind) {
   const set = read_('signers').filter((s) => s.kind === kind).sort((a, b) => Number(a.order) - Number(b.order));
-  return set.length ? set.map((s) => ({ role: s.role, name: s.name, title: s.title })) : DEFAULT_STEPS[kind].map((role) => ({ role: role, name: '', title: role }));
+  return set.length ? set.map((s) => ({ role: s.role, name: s.name, title: s.title, email: s.email })) : DEFAULT_STEPS[kind].map((role) => ({ role: role, name: '', title: role }));
 }
 
 function saveSigners_(token, kind, list) {
@@ -32,7 +32,7 @@ function saveSigners_(token, kind, list) {
   const me = requireStaff_(token);
   if (!canManage_(me, KIND[kind].area)) throw userError_('เฉพาะหัวหน้างาน' + KIND[kind].area + 'ที่ตั้งลำดับลงนามได้');
   if (!Array.isArray(list) || !list.length || list.length > 10) throw userError_('ลำดับลงนามต้องมี 1 ถึง 10 ขั้น');
-  const rows = list.map((s, i) => ({ kind: kind, order: String(i + 1), role: text_(s.role, 'ขั้นลงนาม', 100, true), name: text_(s.name, 'ชื่อ-สกุล', 100), title: text_(s.title, 'ตำแหน่ง', 150) }));
+  const rows = list.map((s, i) => ({ kind: kind, order: String(i + 1), role: text_(s.role, 'ขั้นลงนาม', 100, true), name: text_(s.name, 'ชื่อ-สกุล', 100), title: text_(s.title, 'ตำแหน่ง', 150), email: s.email ? checkStaffEmail_(s.email) : '' }));
   withLock_(() => {
     read_('signers').filter((s) => s.kind === kind).map((s) => s.row).sort((a, b) => b - a).forEach((row) => deleteRow_('signers', row));
     appendAll_('signers', rows);
@@ -91,7 +91,8 @@ function nextNo_(code, used) {
   const prefix = code + '.';
   const suffix = '/' + String(fiscalYear_()).slice(-2);
   const last = used.filter((no) => no && no.indexOf(prefix) === 0 && no.slice(-suffix.length) === suffix)
-    .reduce((max, no) => Math.max(max, Number(no.slice(prefix.length, -suffix.length)) || 0), 0);
+    .map((no) => no.slice(prefix.length, -suffix.length)).filter((n) => /^\d+$/.test(n)) // อค.07 กับ อค.07.1 นับแยกกัน
+    .reduce((max, n) => Math.max(max, Number(n)), 0);
   return prefix + (last + 1) + suffix;
 }
 
@@ -133,24 +134,30 @@ function submitRepair_(token, input) {
     const todays = all.filter((x) => x.createdAt.slice(0, 10) === today);
     // ลิงก์เปิดสาธารณะ จำกัดจำนวนต่อวันกันการส่งรัว
     if (todays.filter((x) => x.email === email).length >= DAILY_PER_EMAIL || todays.length >= DAILY_ALL) throw userError_('วันนี้มีการแจ้งครบจำนวนแล้ว กรุณาติดต่อเจ้าหน้าที่');
-    r.no = nextRepairNo_(kind, all);
-    r.createdAt = r.updatedAt = now_();
-    const folder = bytes.length && DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER_ID'));
-    r.files = JSON.stringify(bytes.map((b, i) => folder.createFile(Utilities.newBlob(b, 'image/jpeg', r.no.replace(/\//g, '-') + '-' + (i + 1) + '.jpg')).getId()));
-    // ผู้แจ้งเป็นคนส่งเอง ขั้นแรกจึงเสร็จทันที
-    r.steps = JSON.stringify([{ role: 'ผู้แจ้ง', name: r.name, title: r.position, result: 'yes', date: r.createdAt.slice(0, 10), by: email }].concat(signers_(kind)));
-    append_('repairs', r);
-    log_(r.no, email, 'แจ้งซ่อม', r.detail);
-    items.filter((x) => x.id).forEach((x) => log_(x.id, email, 'แจ้งซ่อม', r.no + ' ' + x.symptom));
+    addRepair_(r, items, bytes, all);
   });
   notify_(r, building.name);
   return { no: r.no };
 }
 
+/** ออกเลขและบันทึกงานแจ้งซ่อม ต้องเรียกภายใน withLock_ */
+function addRepair_(r, items, bytes, all) {
+  const email = r.email;
+  r.no = nextRepairNo_(r.kind, all);
+  r.createdAt = r.updatedAt = now_();
+  const folder = bytes.length && DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER_ID'));
+  r.files = JSON.stringify(bytes.map((b, i) => folder.createFile(Utilities.newBlob(b, 'image/jpeg', r.no.replace(/\//g, '-') + '-' + (i + 1) + '.jpg')).getId()));
+  // ผู้แจ้งเป็นคนส่งเอง ขั้นแรกจึงเสร็จทันที
+  r.steps = JSON.stringify([{ role: 'ผู้แจ้ง', name: r.name, title: r.position, result: 'yes', date: r.createdAt.slice(0, 10), by: email }].concat(signers_(r.kind)));
+  append_('repairs', r);
+  log_(r.no, email, 'แจ้งซ่อม', r.detail);
+  items.filter((x) => x.id).forEach((x) => log_(x.id, email, 'แจ้งซ่อม', r.no + ' ' + x.symptom));
+}
+
 /** แจ้งเจ้าหน้าที่ของสายงานทางอีเมล ส่งไม่ได้ก็ไม่ให้การแจ้งล้มเหลว */
 function notify_(r, buildingName) {
   try {
-    const to = read_('staff').filter((s) => (s.role === ROLE.HEAD || s.role === ROLE.OFFICER) && s.area === KIND[r.kind].area).map((s) => s.email);
+    const to = read_('staff').filter((s) => (s.role === ROLE.HEAD || s.role === ROLE.OFFICER) && s.area === KIND[r.kind].area && wantsMail_(s.email, 'job')).map((s) => s.email);
     if (!to.length) return;
     MailApp.sendEmail({ to: to.join(','), name: SENDER, subject: 'แจ้งซ่อม ' + r.no + (r.urgency === 'เร่งด่วน' ? ' (เร่งด่วน)' : ''),
       body: r.name + ' แจ้งซ่อม ' + buildingName + (r.room ? ' ห้อง ' + r.room : '') + '\n' + r.detail + '\n\nเข้าส่วนเจ้าหน้าที่เพื่อดำเนินการ' });
@@ -279,21 +286,38 @@ function markPrinted_(token, no) {
 
 /** บันทึกผลขั้นถัดไปเท่านั้น index ต้องตรงกับขั้นที่รออยู่ กันกดซ้ำหรือข้ามขั้น */
 function signStep_(token, no, index, input) {
-  return updateRepair_(token, no, editRight_, (r, me) => {
-    if (!isOpen_(r)) throw userError_('รายการนี้ลงนามครบหรือปิดแล้ว');
-    const steps = json_(r.steps, []);
-    const next = steps.findIndex((s) => !s.result);
-    if (next < 0 || next !== Number(index)) throw userError_('ลำดับเปลี่ยนไปแล้ว กรุณาเปิดรายการใหม่');
-    const approve = input.result === 'yes';
-    if (!approve && input.result !== 'no') throw userError_('กรุณาเลือกผลการลงนาม');
-    const date = text_(input.date, 'วันที่ลงนาม', 10, true);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > now_().slice(0, 10) || date < r.createdAt.slice(0, 10)) throw userError_('วันที่ลงนามต้องอยู่ระหว่างวันที่แจ้งถึงวันนี้');
-    Object.assign(steps[next], { result: input.result, date: date, note: text_(input.note, 'หมายเหตุ', 300, !approve), by: me.email });
-    r.steps = JSON.stringify(steps);
-    r.status = !approve ? REPAIR.REJECTED : next === steps.length - 1 ? REPAIR.APPROVED : REPAIR.SIGNING;
-    if (r.status === REPAIR.APPROVED) setAssetStatus_(r, me.email, () => 'ชำรุด', 'อนุญาตให้ซ่อม');
-    return [approve ? 'ลงนามแล้ว' : 'ไม่อนุญาต', steps[next].role + ' ' + date + (steps[next].note ? ' · ' + steps[next].note : '')];
-  });
+  const out = updateRepair_(token, no, editRight_, (r, me) => repairSign_(r, me, index, input));
+  mailNext_(no);
+  return out;
+}
+
+/** ลงผลขั้นถัดไปของเอกสารทุกชนิด online = ผู้ลงนามกดเอง ใช้เวลาปัจจุบัน คืน { step, yes, last } */
+function takeStep_(steps, me, index, input, dated, online) {
+  const next = steps.findIndex((s) => !s.result);
+  if (next < 0 || next !== Number(index)) throw userError_('ลำดับเปลี่ยนไปแล้ว กรุณาเปิดรายการใหม่');
+  const yes = input.result === 'yes';
+  if (!yes && input.result !== 'no') throw userError_('กรุณาเลือกผลการลงนาม');
+  const date = online ? now_().slice(0, 10) : dated(input.date);
+  Object.assign(steps[next], { result: input.result, date: date, note: text_(input.note, 'หมายเหตุ', 300, !yes), by: me.email }, online ? { online: true, at: now_() } : {});
+  return { step: steps[next], yes: yes, last: next === steps.length - 1 };
+}
+
+const signDate_ = (from) => (value) => {
+  const date = text_(value, 'วันที่ลงนาม', 10, true);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > now_().slice(0, 10) || date < from.slice(0, 10)) throw userError_('วันที่ลงนามต้องอยู่ระหว่างวันที่แจ้งถึงวันนี้');
+  return date;
+};
+const stepText_ = (s) => s.role + ' ' + s.date + (s.online ? ' (กดในระบบ)' : '') + (s.note ? ' · ' + s.note : '');
+const clearStep_ = (s) => { ['result', 'date', 'note', 'by', 'online', 'at'].forEach((k) => delete s[k]); };
+
+function repairSign_(r, me, index, input, online) {
+  if (!isOpen_(r)) throw userError_('รายการนี้ลงนามครบหรือปิดแล้ว');
+  const steps = json_(r.steps, []);
+  const done = takeStep_(steps, me, index, input, signDate_(r.createdAt), online);
+  r.steps = JSON.stringify(steps);
+  r.status = !done.yes ? REPAIR.REJECTED : done.last ? REPAIR.APPROVED : REPAIR.SIGNING;
+  if (r.status === REPAIR.APPROVED) setAssetStatus_(r, me.email, () => 'ชำรุด', 'อนุญาตให้ซ่อม');
+  return [done.yes ? 'ลงนามแล้ว' : 'ไม่อนุญาต', stepText_(done.step)];
 }
 
 /** ยกเลิกผลขั้นล่าสุดเมื่อกดผิด ทำได้ก่อนเริ่มซ่อม */
@@ -303,7 +327,7 @@ function undoStep_(token, no) {
     const last = steps.filter((s) => s.result).length - 1;
     if (last < 1 || [REPAIR.SIGNING, REPAIR.APPROVED, REPAIR.REJECTED].indexOf(r.status) < 0) throw userError_('ไม่มีขั้นให้ยกเลิก');
     const role = steps[last].role;
-    ['result', 'date', 'note', 'by'].forEach((k) => delete steps[last][k]);
+    clearStep_(steps[last]);
     r.steps = JSON.stringify(steps);
     r.status = REPAIR.SIGNING;
     return ['ยกเลิกผลลงนาม', role];

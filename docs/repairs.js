@@ -127,6 +127,17 @@ function techJob(data, form) {
   loadPhotos(r);
 }
 
+/** ลงความเห็นออนไลน์ เปลี่ยนตัวใหม่ หรือทำ อค.02 ต่อจากงานนี้ */
+function repairExtras(r, canEdit) {
+  if (!db.version) return '';
+  const q = db.queue.find((x) => x.online && (x.no === r.no || x.no === r.reportNo));
+  const giveUp = r.kind === 'asset' && (r.method === db.lists.methods[3] || (r.finding && r.finding.proposal === db.lists.proposals[3]));
+  return (q ? act('approve', 'ลงความเห็น', { no: q.no }, 'primary') + ' ' : '')
+    + (canEdit && giveUp ? r.items.filter((x) => x.id).map((x) => act('replace', 'เปลี่ยนตัวใหม่ ' + (r.items.length > 1 ? x.name : ''), { id: x.id, repair: r.no }) + ' ').join('') : '')
+    + (r.kind === 'building' && db.me.editBuildings ? act('renoFrom', 'ทำ อค.02 จากงานนี้') + ' ' : '');
+}
+ACTS.renoFrom = () => go({ name: 'renoNew', repair: page.data.repair });
+
 VIEWS.repair = () => {
   const { repair: r, canEdit, canWork, history } = page.data;
   const open = OPEN.includes(r.status);
@@ -135,7 +146,7 @@ VIEWS.repair = () => {
   const form = (action, html, button) => `<form data-action="${action}" data-no="${esc(r.no)}"><div class="fields">${html}</div><button class="primary">${button}</button></form>`;
   if (isTech()) return techJob(page.data, form);
   $('#view').innerHTML = `
-    <div class="card row"><div><h1>${esc(r.no)}</h1><p>${repairTag(r.status)}</p></div><div><button data-go="repairs">กลับไปรายการ</button> <button class="primary" data-memo>ดูและพิมพ์บันทึก ${KIND[r.kind].code}</button></div></div>
+    <div class="card row"><div><h1>${esc(r.no)}</h1><p>${repairTag(r.status)}</p></div><div><button data-go="repairs">กลับไปรายการ</button> ${repairExtras(r, canEdit)}<button class="primary" data-memo>ดูและพิมพ์บันทึก ${KIND[r.kind].code}</button></div></div>
     ${cols('job', `<div class="card"><h2>ข้อมูลที่แจ้ง</h2><table><tbody>${facts.filter((f) => f[1]).map((f) => `<tr><th>${f[0]}</th><td>${esc(f[1])}</td></tr>`).join('')}</tbody></table>
       ${table(['รายการ', 'อาการ / ความเสียหาย'], r.items.map((x) => `<tr><td>${esc(x.name)}<br>${x.id ? `<button class="link" data-asset="${esc(x.id)}">${esc(x.code)}</button>` : `<span class="mute">${esc(x.point || 'ยังไม่มีในทะเบียน')}</span>`}</td><td>${esc(x.symptom)}</td></tr>`))}
       <div id="photos" class="photos"></div></div>
@@ -161,7 +172,8 @@ const today = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10
 const dots = (n) => '.'.repeat(n);
 const memoLine = (label, value) => `<span class="lb">${label}</span><span class="fill">${esc(value)}</span>`;
 const memoTitle = (s) => (s.title === 'ผู้อำนวยการโรงเรียน' ? 'ผู้อำนวยการโรงเรียนบางพลีราษฎร์บำรุง' : s.title || s.role);
-const memoSign = (name, position) => `<div class="sg">ลงชื่อ ${dots(47)}<br>(${name ? esc(name) : dots(46)})<br>${esc(position)}</div>`;
+// ขั้นที่กดในระบบแสดงลายเซ็นที่อัปโหลดไว้ ขั้นอื่นเว้นไว้เซ็นบนกระดาษ
+const memoSign = (name, position, step) => `<div class="sg">ลงชื่อ ${step && step.online ? `<span class="ink" data-sign="${esc(step.by)}">ลงนามในระบบ ${thaiDate(step.date)}</span>` : dots(47)}<br>(${name ? esc(name) : dots(46)})<br>${esc(position)}</div>`;
 const memoBox = (on) => `<span class="box">${on ? '✓' : ''}</span>`;
 const memoWhere = (r) => {
   const floor = (db.rooms.find((x) => x.buildingId === r.buildingId && x.number === r.room) || {}).floor;
@@ -170,7 +182,7 @@ const memoWhere = (r) => {
 
 function memoHead(code, group, no, date, subject, r) {
   return `<div class="mh"><img src="garuda.png" alt="ตราครุฑ"><h1>บันทึกข้อความ</h1><div class="mc"><div><b>${code}</b>${memoQr(r)}</div></div></div>
-      <div class="ln">${memoLine('<b>ส่วนราชการ</b>', group + ' โรงเรียนบางพลีราษฎร์บำรุง')}</div>
+      <div class="ln">${memoLine('<b>ส่วนราชการ</b>', (group + ' โรงเรียนบางพลีราษฎร์บำรุง').trim())}</div>
       <div class="ln">${memoLine('<b>ที่</b>', no)}${memoLine('<b>วันที่</b>', thaiDate(date))}</div>
       <div class="ln">${memoLine('<b>เรื่อง</b>', subject)}</div>
       <hr>
@@ -180,7 +192,7 @@ function memoHead(code, group, no, date, subject, r) {
 /** QR ใต้รหัส อค. ที่หัวบันทึก เจ้าหน้าที่สแกนเพื่อเปิดงาน */
 function memoQr(r) {
   const qr = qrcode(0, 'M');
-  qr.addData(new URL('staff.html#' + (r.repairs ? 'credit=' : 'repair=') + encodeURIComponent(r.no), location.href).href);
+  qr.addData(new URL('staff.html#' + (r.data ? 'doc=' : r.repairs ? 'credit=' : 'repair=') + encodeURIComponent(r.no), location.href).href);
   qr.make();
   return `<div class="qr" role="img" aria-label="QR เปิดงาน ${esc(r.no)}">${qr.createSvgTag({ cellSize: 2, margin: 0, scalable: true })}</div>`;
 }
@@ -193,7 +205,7 @@ function reportHtml(r) {
   const rows = r.items.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(itemName(r, x))}</td><td>${esc(x.action)}</td><td class="mid">${esc(x.result)}</td><td class="mid">${x.cost ? money(x.cost) : ''}</td></tr>`).join('');
   const cell = (s, i) => {
     const last = i === r.reportSteps.length - 1;
-    return `<div class="cell"><b>${last ? 'ความเห็นของ' : 'ความเห็น'}${esc(s.role)}</b><div>${memoBox()}ทราบ<br>ความเห็น ${dots(42)}</div>${memoSign(s.name, memoTitle(s))}</div>`;
+    return `<div class="cell"><b>${last ? 'ความเห็นของ' : 'ความเห็น'}${esc(s.role)}</b><div>${memoBox(s.online)}ทราบ<br>ความเห็น ${s.online && s.note ? esc(s.note) : dots(42)}</div>${memoSign(s.name, memoTitle(s), s)}</div>`;
   };
   return `
     <div class="sheet report">
@@ -224,8 +236,8 @@ function memoHtml(r, stats) {
       ? `${box(r.method === db.lists.methods[0])}มอบหมายช่าง ${r.assignee ? esc(r.assignee) : dots(36)}<br>${box(r.method === db.lists.methods[1])}ซื้อวัสดุ/อะไหล่ &nbsp;${box(r.method === db.lists.methods[2])}จ้างช่างภายนอก<br>${asset ? `${box(r.method === db.lists.methods[3])}ไม่คุ้มซ่อม เสนอจำหน่าย<br>` : ''}
         ประมาณการ ${r.estimate ? money(r.estimate) : dots(32)} บาท<br>${r.opinion ? `รายละเอียด ${esc(r.opinion)}<br>` : ''}
         ${asset ? `ซ่อมครั้งที่ ${stats.times} · ค่าซ่อมสะสม ${money(stats.cost)} บาท${stats.net ? `<br>มูลค่าสุทธิ ${money(stats.net)} บาท` : ''}` : `ซ่อมในปีงบนี้ ${stats.times} ครั้ง · ค่าใช้จ่ายสะสม ${money(stats.cost)} บาท`}`
-      : `${box()}${last ? 'อนุญาต' : 'เห็นควรอนุญาต'}<br>${box()}${last ? 'ไม่อนุญาต' : 'ไม่ควรอนุญาต'} เพราะ ${dots(22)}`;
-    return `<div class="cell"><b>${i === 0 ? 'มอบหมาย / เสนอวิธีซ่อม' : `${last ? 'ความเห็นชอบของ' : 'ความเห็น'}${esc(s.role)}`}</b><div>${body}</div>${sign(s.name, title(s))}</div>`;
+      : `${box(s.online && s.result === 'yes')}${last ? 'อนุญาต' : 'เห็นควรอนุญาต'}${s.online && s.result === 'yes' && s.note ? ' ' + esc(s.note) : ''}<br>${box(s.online && s.result === 'no')}${last ? 'ไม่อนุญาต' : 'ไม่ควรอนุญาต'} เพราะ ${s.online && s.result === 'no' ? esc(s.note) : dots(22)}`;
+    return `<div class="cell"><b>${i === 0 ? 'มอบหมาย / เสนอวิธีซ่อม' : `${last ? 'ความเห็นชอบของ' : 'ความเห็น'}${esc(s.role)}`}</b><div>${body}</div>${sign(s.name, title(s), s)}</div>`;
   };
   const rows = r.items.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(asset ? x.code : x.point)}</td><td>${esc(x.symptom)}</td></tr>`).join('');
   return `
@@ -276,6 +288,7 @@ VIEWS.memo = () => {
   $('#view').innerHTML = `<div class="card row noprint"><button data-repair="${esc(r.no)}">กลับ</button><button class="primary" data-print>${job ? 'พิมพ์ใบงาน' : canEdit ? 'พิมพ์เพื่อเสนอลงนาม' : 'พิมพ์'}</button></div>
     <div class="paper">${job ? jobHtml(r) : report ? reportHtml(r) : memoHtml(r, page.data.stats)}</div>`;
   const sheet = $('.sheet');
+  if (!job) stamp(report ? r.reportNo : r.no);
   const fit = () => document.fonts.ready.then(() => { if (sheet.offsetHeight > 1125) sheet.classList.add('tight'); });
   fit();
   const fetch_ = (ids) => Promise.all(ids.map((id) => call_('getRepairPhoto', r.no, id)));
@@ -305,7 +318,7 @@ VIEWS.memo = () => {
 
 // ---------- ตั้งค่าลำดับลงนาม ----------
 
-const signerRow = (s) => `<div class="signer fields">${input('role', 'ขั้น', s.role, 'required')}${input('name', 'ชื่อ-สกุลที่พิมพ์ใต้ลายเซ็น', s.name)}${input('title', 'ตำแหน่ง', s.title)}
+const signerRow = (s) => `<div class="signer fields">${input('role', 'ขั้น', s.role, 'required')}${input('name', 'ชื่อ-สกุลที่พิมพ์ใต้ลายเซ็น', s.name)}${input('title', 'ตำแหน่ง', s.title)}${db.version ? select('email', 'ผู้ใช้ในระบบ (สำหรับกดลงนามออนไลน์)', db.people.map((p) => [p.email, p.name + ' ' + p.email]), s.email || '', 'ไม่ระบุ') : ''}
   <div><button type="button" data-up>เลื่อนขึ้น</button> <button type="button" class="danger" data-drop>เอาออก</button></div></div>`;
 /** ปกติแสดงอย่างเดียว ต้องกดแก้ไขก่อนจึงเปลี่ยนได้ กันพลาด */
 function signerCard(kind, editing) {
@@ -333,6 +346,7 @@ function repairClick(b, d) {
     busy(b, async () => {
       const r = page.data.repair;
       if (!page.report && !page.job && page.data.canEdit && OPEN.includes(r.status)) { page.data = await call_('markPrinted', r.no); db = await call_('staffLoad'); }
+      if (db.version && page.report && page.data.canEdit) db = await call_('markPaperPrinted', r.reportNo);
       window.print();
     });
     return true;
@@ -359,7 +373,7 @@ function repairClick(b, d) {
 /** แบบฟอร์มของงานซ่อม คืน true ถ้าจัดการแล้ว */
 function repairSubmit(form, f, button) {
   if (form.dataset.signers) {
-    const list = [...form.querySelectorAll('.signer')].map((row) => Object.fromEntries([...row.querySelectorAll('input')].map((x) => [x.name, x.value.trim()])));
+    const list = [...form.querySelectorAll('.signer')].map((row) => Object.fromEntries([...row.querySelectorAll('input, select')].map((x) => [x.name, x.value.trim()])));
     busy(button, async () => { db = await call_('saveSigners', form.dataset.signers, list); go(page); message('บันทึกลำดับลงนามแล้ว'); });
     return true;
   }

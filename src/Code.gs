@@ -18,6 +18,20 @@ function actions_() {
     staffLoad: staffLoad_, saveStaff: saveStaff_, removeStaff: removeStaff_, saveDuty: saveDuty_, removeDuty: removeDuty_,
     saveBuilding: saveBuilding_, saveRoom: saveRoom_,
     findAssets: findAssets_, getAsset: getAsset_, receiveAssets: receiveAssets_, saveAsset: saveAsset_, moveAsset: moveAsset_,
+    // เอกสาร ลงนามออนไลน์ แฟ้ม และการแจ้งเตือน
+    getDoc: getDoc_, markDocPrinted: markDocPrinted_, signDoc: signDoc_, undoDoc: undoDoc_, cancelDoc: cancelDoc_, submitDoc: submitDoc_, approveStep: approveStep_, getSignatures: getSignatures_,
+    saveOnline: saveOnline_, saveSignature: saveSignature_, savePaper: savePaper_, markPaperPrinted: markPaperPrinted_, getNotices: getNotices_, readNotices: readNotices_, saveMailPrefs: saveMailPrefs_, getPhoto: getPhoto_,
+    // บำรุงรักษา อค.06
+    getPlan: getPlan_, assignPlan: assignPlan_, getCheckForm: getCheckForm_, saveCheck: saveCheck_, removeCheck: removeCheck_, getChecks: getChecks_, saveTemplate: saveTemplate_, removeTemplate: removeTemplate_, createMaintDoc: createMaintDoc_,
+    // ปรับปรุงอาคาร อค.02
+    saveReno: saveReno_, workReno: workReno_, acceptReno: acceptReno_,
+    // จำหน่าย อค.07 เปลี่ยนตัวใหม่ และเคลื่อนย้าย
+    getDisposal: getDisposal_, createDisposal: createDisposal_, nextDisposal: nextDisposal_, saveOrder: saveOrder_, finishDisposal: finishDisposal_, reportDisposal: reportDisposal_, replaceAsset: replaceAsset_, createMove: createMove_,
+    // ตรวจพัสดุประจำปี ตรวจอาคาร และคำของบ
+    getSurvey: getSurvey_, getSurveyRoom: getSurveyRoom_, saveSurvey: saveSurvey_, reopenSurvey: reopenSurvey_, getSurveyForms: getSurveyForms_,
+    getBuildingFile: getBuildingFile_, saveInspection: saveInspection_, repairFromInspection: repairFromInspection_, saveBuildingPhoto: saveBuildingPhoto_, saveNeed: saveNeed_, saveImprovement: saveImprovement_, getNeeds: getNeeds_, getBuildingSummary: getBuildingSummary_,
+    // รายงาน แบบ พ. และประวัติเดิม
+    getStats: getStats_, getAssetForms: getAssetForms_, getDepreciation: getDepreciation_, importOldRepairs: importOldRepairs_,
   };
 }
 
@@ -25,6 +39,7 @@ function doGet() { return ContentService.createTextOutput('School Care'); }
 
 function doPost(e) {
   let out;
+  rows_ = {};
   try {
     const call = JSON.parse(e.postData.contents);
     const actions = actions_();

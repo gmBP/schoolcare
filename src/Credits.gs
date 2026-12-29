@@ -29,11 +29,13 @@ function buyableList_(me) {
 }
 
 /** ชื่อและตำแหน่งใต้ลายเซ็น ใช้ชุดเดียวกับที่ตั้งไว้ในลำดับลงนามบันทึกแจ้งซ่อม */
-function creditSteps_(kind) {
+const creditSteps_ = (kind) => stepsFor_(CREDIT_STEPS[kind]);
+
+function stepsFor_(roles) {
   const known = signers_('building').concat(signers_('asset'));
-  return CREDIT_STEPS[kind].map((role) => {
-    const s = known.find((x) => x.role === role) || {};
-    return { role: role, name: s.name || '', title: s.title || role };
+  return roles.map((role) => {
+    const s = known.find((x) => x.role === role && x.name) || known.find((x) => x.role === role) || {};
+    return { role: role, name: s.name || '', title: s.title || role, email: s.email || '' };
   });
 }
 
@@ -86,12 +88,12 @@ function saveCredit_(token, input) {
 }
 
 /** แก้ใบขอเครดิตใต้ล็อก change(c) คืนข้อความลงประวัติ */
-function updateCredit_(token, no, change) {
+function updateCredit_(token, no, change, allowed) {
   const me = requireStaff_(token);
   withLock_(() => {
     const c = read_('credits').find((x) => x.no === String(no));
     if (!c) throw userError_('ไม่พบใบขอเครดิต');
-    if (!canEdit_(me, KIND[c.kind].area)) throw userError_('ไม่มีสิทธิ์ดำเนินการรายการนี้');
+    if (!(allowed ? allowed(me) : canEdit_(me, KIND[c.kind].area))) throw userError_('ไม่มีสิทธิ์ดำเนินการรายการนี้');
     const entry = change(c, me);
     c.updatedAt = now_();
     update_('credits', c);
@@ -109,24 +111,23 @@ function markCreditPrinted_(token, no) {
 }
 
 function signCredit_(token, no, index, input) {
-  return updateCredit_(token, no, (c, me) => {
-    if (!creditOpen_(c)) throw userError_('ใบนี้ลงนามครบหรือปิดแล้ว');
-    const steps = json_(c.steps, []);
-    const next = steps.findIndex((s) => !s.result);
-    if (next < 0 || next !== Number(index)) throw userError_('ลำดับเปลี่ยนไปแล้ว กรุณาเปิดรายการใหม่');
-    const approve = input.result === 'yes';
-    if (!approve && input.result !== 'no') throw userError_('กรุณาเลือกผลการลงนาม');
-    const note = text_(input.note, 'ความเห็น', 300, !approve);
-    if (approve && next === steps.length - 1) {
-      const repairs = read_('repairs');
-      const waiting = json_(c.repairs, []).filter((n) => !repairs.some((r) => r.no === n && repairAllowed_(r)));
-      if (waiting.length) throw userError_('ผู้อำนวยการยังอนุญาตไม่ได้ เพราะ ' + waiting.join(', ') + ' ยังไม่ได้รับอนุญาตซ่อม (อค.04)');
-    }
-    Object.assign(steps[next], { result: input.result, note: note, date: dateBetween_(input.date, c.createdAt.slice(0, 10), 'วันที่ลงนาม'), by: me.email });
-    c.steps = JSON.stringify(steps);
-    c.status = !approve ? CREDIT.REJECTED : next === steps.length - 1 ? CREDIT.APPROVED : CREDIT.SIGNING;
-    return [approve ? 'ลงนามแล้ว' : 'ไม่อนุญาต', steps[next].role];
-  });
+  const out = updateCredit_(token, no, (c, me) => creditSign_(c, me, index, input));
+  mailNext_(no);
+  return out;
+}
+
+function creditSign_(c, me, index, input, online) {
+  if (!creditOpen_(c)) throw userError_('ใบนี้ลงนามครบหรือปิดแล้ว');
+  const steps = json_(c.steps, []);
+  const done = takeStep_(steps, me, index, input, (d) => dateBetween_(d, c.createdAt.slice(0, 10), 'วันที่ลงนาม'), online);
+  if (done.yes && done.last) {
+    const repairs = read_('repairs');
+    const waiting = json_(c.repairs, []).filter((n) => !repairs.some((r) => r.no === n && repairAllowed_(r)));
+    if (waiting.length) throw userError_('ผู้อำนวยการยังอนุญาตไม่ได้ เพราะ ' + waiting.join(', ') + ' ยังไม่ได้รับอนุญาตซ่อม (อค.04)');
+  }
+  c.steps = JSON.stringify(steps);
+  c.status = !done.yes ? CREDIT.REJECTED : done.last ? CREDIT.APPROVED : CREDIT.SIGNING;
+  return [done.yes ? 'ลงนามแล้ว' : 'ไม่อนุญาต', stepText_(done.step)];
 }
 
 /** ยกเลิกผลขั้นล่าสุด (กดผิด) ได้จนกว่าจะบันทึกรับของ */
@@ -138,7 +139,7 @@ function undoCredit_(token, no) {
     // ถ้าเคยไม่อนุญาต งานอาจถูกใส่ในใบใหม่ไปแล้ว
     if (c.status === CREDIT.REJECTED && read_('credits').some((x) => x.no !== c.no && !creditDead_(x) && json_(x.repairs, []).some((n) => json_(c.repairs, []).indexOf(n) >= 0))) throw userError_('งานในใบนี้ถูกนำไปออกใบใหม่แล้ว');
     const role = steps[last].role;
-    ['result', 'note', 'date', 'by'].forEach((k) => delete steps[last][k]);
+    clearStep_(steps[last]);
     c.steps = JSON.stringify(steps);
     c.status = c.printedAt || last > 0 ? CREDIT.SIGNING : CREDIT.NEW;
     return ['ยกเลิกผลลงนาม', role];

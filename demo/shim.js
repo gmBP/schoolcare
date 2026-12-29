@@ -1,5 +1,5 @@
 // จำลองบริการของ Apps Script ในเบราว์เซอร์ สำหรับโหมดทดลองเท่านั้น ข้อมูลอยู่ในเครื่องของผู้ลอง
-const STORE_KEY = 'schoolcare-demo-9';
+const STORE_KEY = 'schoolcare-demo-10';
 let random = Math.random;
 const OWNER = 'demo@bp-school.ac.th';
 const memory = typeof localStorage === 'undefined' ? null : localStorage;
@@ -12,6 +12,7 @@ function sheet(name) {
   return {
     getLastRow: () => rows().length,
     getMaxRows: () => Infinity,
+    getMaxColumns: () => Infinity,
     insertRowsAfter() {},
     deleteRow: (r) => { rows().splice(r - 1, 1); },
     setFrozenRows() {},
@@ -38,7 +39,7 @@ const cached = {};
 const CacheService = { getScriptCache: () => ({ get: (k) => (k in cached ? cached[k] : null), put: (k, v) => { cached[k] = v; }, remove: (k) => { delete cached[k]; } }) };
 const LockService = { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) };
 const Session = { getEffectiveUser: () => ({ getEmail: () => OWNER }) };
-const fileOf = (id) => ({ getId: () => id, getBlob: () => ({ getBytes: () => data.files[id] }) });
+const fileOf = (id) => ({ getId: () => id, getBlob: () => ({ getBytes: () => data.files[id] }), setTrashed() { delete data.files[id]; } });
 const DriveApp = {
   createFolder: () => ({ getId: () => 'demo' }),
   getFolderById: () => ({ createFile: (blob) => { const id = Utilities.getUuid(); data.files = data.files || {}; data.files[id] = blob.getBytes(); return fileOf(id); } }),

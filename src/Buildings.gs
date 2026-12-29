@@ -31,7 +31,7 @@ function saveBuilding_(token, input) {
     const old = input.id ? findBuilding_(input.id) : null;
     const name = text_(input.name, 'ชื่ออาคาร', 100, true);
     if (list.some((b) => b.name === name && (!old || b.id !== old.id))) throw userError_('มีอาคารชื่อนี้แล้ว');
-    const next = { id: old ? old.id : nextBuildingId_(list), name: name };
+    const next = { id: old ? old.id : nextBuildingId_(list), name: name, files: old ? old.files : '' };
     ['type', 'plan', 'source', 'use', 'treasuryNo'].forEach((k) => { next[k] = text_(input[k], k, 200); });
     next.note = text_(input.note, 'หมายเหตุ', 1000);
     ['floors', 'area', 'width', 'length', 'fy', 'built', 'budget'].forEach((k) => { next[k] = number_(input[k], 'ช่องตัวเลข'); });
