@@ -17,9 +17,15 @@ function saveReno_(token, input) {
   data.repairs = nos.filter((n) => known.some((r) => r.no === n));
   const subject = text_(input.subject, 'เรื่องที่ขอปรับปรุง', 200, true);
   const submit = input.submit === true;
+  let request = null;
   const no = withLock_(() => {
+    if (!input.no && input.requestId) request = takeRequest_(me, input.requestId, 'reno');
     const files = savePhotos_('อค.02', input.photos, MAX_DOC_PHOTOS);
-    if (!input.no) return addDoc_(me, 'reno', { subject: subject, buildingId: building.id, data: data, files: files, draft: !submit }).no;
+    if (!input.no) {
+      const made = addDoc_(me, 'reno', { subject: subject, buildingId: building.id, data: data, files: files.length || !request ? files : json_(request.files, []), draft: !submit }).no;
+      linkRequest_(me, request, made);
+      return made;
+    }
     const d = findDoc_(me, input.no);
     if (d.kind !== 'reno' || d.status !== DOC.DRAFT) throw userError_('แก้ได้เฉพาะร่าง');
     Object.assign(d, { subject: subject, buildingId: building.id, data: JSON.stringify(data), updatedAt: now_(), status: submit ? DOC.NEW : DOC.DRAFT }, files.length ? { files: JSON.stringify(files) } : {});
@@ -27,6 +33,7 @@ function saveReno_(token, input) {
     log_(d.no, me.email, submit ? 'เสนอเอกสาร' : 'แก้ร่าง', subject);
     return d.no;
   });
+  mailRequester_(request, 'รับเรื่องแล้ว', '');
   if (submit) mailNext_(no);
   return Object.assign(staffLoad_(token), { created: no });
 }

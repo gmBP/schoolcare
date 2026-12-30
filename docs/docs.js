@@ -74,7 +74,7 @@ VIEWS.docs = () => {
   $('#view').innerHTML = `${pageHead('บันทึกข้อความและเอกสาร', act('go', 'แฟ้มฉบับกระดาษ', { to: 'papers' }) + ' ' + act('go', 'การแจ้งเตือน', { to: 'notices' }))}
     ${cols('c2', `<div class="card"><div class="row"><p>${areas.map(([k, t]) => act('docArea', t, { key: k }, docFilter.area === k ? 'primary' : '')).join(' ')}</p><form data-form="docFind" class="inline"><input name="q" type="search" value="${esc(docFilter.q)}" placeholder="ค้นเลขที่หรือเรื่อง" aria-label="ค้นเลขที่หรือเรื่อง"><button>ค้นหา</button></form></div>
       <div class="stack">${table(['เลขที่', 'ประเภท / เรื่อง', 'อยู่ที่', 'สถานะ'], list.slice(0, 200).map((x) => `<tr><td class="nowrap">${act('open', x.no, { kind: x.open[0], no: x.open[1] }, 'link')}<br><span class="mute">${thaiDate(x.at)}</span></td><td>${esc(x.type)}<br><span class="mute">${esc(x.subject)}</span></td><td>${esc(x.waiting || '-')}</td><td>${docTag(x.status)}</td></tr>`))}</div>${list.length > 200 ? '<p class="mute">แสดง 200 ฉบับล่าสุด ใช้ช่องค้นหาเพื่อหาฉบับเก่า</p>' : ''}</div>`,
-    `${queueCard()}<div class="card"><h2>สร้างเอกสารใหม่</h2><div class="menu">${[
+    `${queueCard()}${requestCard()}<div class="card"><h2>สร้างเอกสารใหม่</h2><div class="menu">${[
       db.me.editBuildings && ['renoNew', 'อค.02 ขอปรับปรุงอาคาร'], canCredit() && ['creditNew', 'อค.03 ขอเครดิตสินค้า'], db.me.editAssets && ['maintReport', 'อค.06 รายงานบำรุงรักษา'], db.me.editAssets && ['dispose', 'อค.07 จำหน่ายครุภัณฑ์'], db.me.editAssets && ['move', 'แบบเคลื่อนย้ายครุภัณฑ์']].filter(Boolean).map(([to, t]) => act('go', t, { to })).join('')}</div>
       <p class="mute">อค.04 ออกเมื่อมีผู้แจ้งซ่อม และ อค.05 ออกเมื่อบันทึกว่าซ่อมเสร็จ</p></div>`)}`;
 };

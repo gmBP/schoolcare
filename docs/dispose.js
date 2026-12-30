@@ -6,20 +6,24 @@ const takePeople = (form) => [...form.querySelectorAll('[data-person]')].map((r)
 
 VIEWS.dispose = () => load((res) => { page.data = res; disposeView(); }, 'getDisposal');
 function disposeView() {
-  const { candidates, docs, total } = page.data;
+  const q = page.request;
+  const { docs } = page.data;
+  // มาจากเรื่องที่ยื่น แสดงเฉพาะรายการที่ขอ
+  const candidates = q ? q.data.items.map((a) => ({ ...a, buildingId: q.buildingId, room: q.room, why: 'ขอโดย ' + q.unit })) : page.data.candidates;
+  const total = q ? candidates.length : page.data.total;
   const running = docs.filter((d) => !['เสร็จสิ้น', 'ยกเลิก', 'ไม่อนุมัติ'].includes(d.status) || (d.data.sold && !d.data.sold.reported));
   const can = db.me.editAssets;
-  $('#view').innerHTML = `${pageHead('จำหน่ายครุภัณฑ์', act('disposeReg', 'พิมพ์ทะเบียนจำหน่าย'))}
-    <form data-form="dispose">${cols(can ? 'c3' : 'half', `<div class="card"><h2>รายการที่ควรพิจารณา ${total}</h2>${candidates.map((a) => `<div class="pick"><label class="pick"><input type="checkbox" name="ids" value="${esc(a.id)}"${can ? '' : ' disabled'}><span><b>${esc(a.name)}</b> ${tag(a.status)}<br>${esc(a.code)} · ${esc(buildingName(a.buildingId))} ${esc(a.room)}<br><span class="mute">${esc(a.why)}</span></span></label>${can ? `<input name="reason-${esc(a.id)}" placeholder="สภาพ / เหตุผล" aria-label="เหตุผล ${esc(a.code)}" maxlength="200">` : ''}</div>`).join('') || '<p class="mute">ไม่มีรายการ</p>'}${total > candidates.length ? `<p class="mute">แสดง ${candidates.length} รายการแรก</p>` : ''}</div>`,
+  $('#view').innerHTML = `${pageHead('จำหน่ายครุภัณฑ์', act('disposeReg', 'พิมพ์ทะเบียนจำหน่าย'))}${requestNote()}
+    <form data-form="dispose">${cols(can ? 'c3' : 'half', `<div class="card"><h2>${q ? 'รายการที่ขอจำหน่าย' : 'รายการที่ควรพิจารณา'} ${total}</h2>${candidates.map((a) => `<div class="pick"><label class="pick"><input type="checkbox" name="ids" value="${esc(a.id)}"${can ? '' : ' disabled'}${q ? ' checked' : ''}><span><b>${esc(a.name)}</b> ${a.status ? tag(a.status) : ''}<br>${esc(a.code)} · ${esc(buildingName(a.buildingId))} ${esc(a.room)}<br><span class="mute">${esc(a.why)}</span></span></label>${can ? `<input name="reason-${esc(a.id)}" placeholder="สภาพ / เหตุผล" aria-label="เหตุผล ${esc(a.code)}" maxlength="200" value="${esc(a.reason)}">` : ''}</div>`).join('') || '<p class="mute">ไม่มีรายการ</p>'}${total > candidates.length ? `<p class="mute">แสดง ${candidates.length} รายการแรก</p>` : ''}</div>`,
   ...(can ? [`<div class="card"><h2>เสนอจำหน่ายรายการที่เลือก</h2><p class="label">เสื่อมจากการใช้งานตามปกติชัดเจนหรือไม่</p><div class="stacked">${seg('normal', [['yes', 'ใช่ ออก อค.07 ได้เลย'], ['no', 'ไม่ใช่ ตั้งกรรมการสอบข้อเท็จจริงก่อน (อค.07.1)']], 'yes')}</div>
-      <div id="committee" hidden>${peopleFields()}${input('days', 'กำหนดรายงานผลภายใน (วัน)', '15', 'inputmode="numeric"')}</div>${input('requester', 'ผู้ขออนุญาต', db.me.name)}${photoInput('รูปสภาพครุภัณฑ์ (ไม่เกิน 6 รูป)', 6)}<button class="primary">สร้างเอกสารเสนอ</button><p class="mute">เมื่อออกเอกสาร สภาพจะเป็น "รอจำหน่าย" ทันที ยกเลิกเอกสารแล้วกลับเป็นสภาพเดิม</p></div>`] : []),
+      <div id="committee" hidden>${peopleFields()}${input('days', 'กำหนดรายงานผลภายใน (วัน)', '15', 'inputmode="numeric"')}</div>${input('requester', 'ผู้ขออนุญาต', q ? q.name : db.me.name)}${photoInput(`รูปสภาพครุภัณฑ์ (ไม่เกิน 6 รูป)${q && q.files.length ? ` · มีแล้ว ${q.files.length} รูป เลือกใหม่จะแทนที่` : ''}`, 6)}<button class="primary">สร้างเอกสารเสนอ</button><p class="mute">เมื่อออกเอกสาร สภาพจะเป็น "รอจำหน่าย" ทันที ยกเลิกเอกสารแล้วกลับเป็นสภาพเดิม</p></div>`] : []),
   `<div class="card"><h2>กำลังดำเนินการ</h2>${running.map((d) => `<div class="item">${act('open', d.no, { kind: 'doc', no: d.no }, 'link')} ${docTag(d.data.sold ? 'รอแจ้ง สตง.' : d.status)}<div>${esc(DOC_META[d.kind].label)}</div><div class="mute">${esc(d.data.items.map((x) => x.name).join(', '))}</div></div>`).join('') || '<p class="mute">ไม่มี</p>'}<details><summary>เอกสารที่จบแล้ว</summary>${docs.filter((d) => !running.includes(d)).map((d) => `<div class="item">${act('open', d.no, { kind: 'doc', no: d.no }, 'link')} ${docTag(d.status)}</div>`).join('') || '<p class="mute">ไม่มี</p>'}</details></div>`)}</form>`;
 }
 document.addEventListener('change', (e) => { if (e.target.matches('[name=normal]') && $('#committee')) $('#committee').hidden = e.target.value === 'yes'; });
 FORMS.dispose = (form, f, b) => {
   const items = [...form.querySelectorAll('[name=ids]:checked')].map((x) => ({ id: x.value, reason: f['reason-' + x.value] || '' }));
   if (!items.length) return message('เลือกครุภัณฑ์ก่อน', true);
-  busy(b, async () => openCreated(await call_('createDisposal', { normal: f.normal === 'yes', items, people: takePeople(form), days: f.days, requester: f.requester, photos: await takePhotos(form) })));
+  busy(b, async () => openCreated(await call_('createDisposal', { requestId: page.request ? page.request.id : '', normal: f.normal === 'yes', items, people: takePeople(form), days: f.days, requester: f.requester, photos: await takePhotos(form) })));
 };
 ACTS.disposeReg = () => {
   const { docs } = page.data;
@@ -48,8 +52,10 @@ FORMS.replace = (form, f, b) => busy(b, async () => openCreated(await call_('rep
 const canMove = () => !!db.version && (db.me.editAssets || db.me.role === 'ผู้รับผิดชอบ');
 VIEWS.move = () => {
   const from = page.from || {};
-  $('#view').innerHTML = `${pageHead('ขอเคลื่อนย้ายครุภัณฑ์', '<button data-go="assets">กลับ</button>', 'ลงนามครบแล้วระบบย้ายให้ เลขครุภัณฑ์คงเดิม')}${cols('half', `<div class="card"><h2>1 · เลือกจากห้องเดิม</h2><form data-form="moveFind"><div class="fields">${select('buildingId', 'อาคาร', buildingList(), from.buildingId, 'เลือก', 'required data-rooms')}${select('room', 'ห้อง', roomList(from.buildingId), from.room, 'เลือก', 'required')}</div><button>แสดงครุภัณฑ์</button></form><div id="movePick">${(page.list || []).map((a) => `<label class="pick"><input type="checkbox" value="${esc(a.id)}"${page.list.length === 1 || a.id === page.pick ? ' checked' : ''}><span><b>${esc(a.code)}</b><br>${esc(a.name)}</span></label>`).join('') || (page.from ? '<p class="mute">ห้องนี้ไม่มีครุภัณฑ์</p>' : '')}</div></div>`,
-  `<div class="card"><h2>2 · ไปที่ใดและใครขอ</h2>${formOf('move', `${select('buildingId', 'อาคารใหม่', db.version ? buildingList() : [], '', 'เลือก', 'required data-rooms')}${select('room', 'ห้องใหม่', [], '', 'เลือก', 'required')}${input('purpose', 'เพื่อไปใช้ในงาน', '', 'required')}${input('requester', 'ผู้ขอ', db.me.name, 'required')}${input('title', 'ตำแหน่ง', '')}${input('department', 'กลุ่มสาระ / ฝ่ายงาน', '')}`, 'ออกแบบขอเคลื่อนย้าย')}</div>`)}`;
+  const q = page.request;
+  const to = q ? q.data.to : {};
+  $('#view').innerHTML = `${pageHead('ขอเคลื่อนย้ายครุภัณฑ์', '<button data-go="assets">กลับ</button>', 'ลงนามครบแล้วระบบย้ายให้ เลขครุภัณฑ์คงเดิม')}${requestNote()}${cols('half', `<div class="card"><h2>1 · เลือกจากห้องเดิม</h2><form data-form="moveFind"><div class="fields">${select('buildingId', 'อาคาร', buildingList(), from.buildingId, 'เลือก', 'required data-rooms')}${select('room', 'ห้อง', roomList(from.buildingId), from.room, 'เลือก', 'required')}</div><button>แสดงครุภัณฑ์</button></form><div id="movePick">${(page.list || []).map((a) => `<label class="pick"><input type="checkbox" value="${esc(a.id)}"${q || page.list.length === 1 || a.id === page.pick ? ' checked' : ''}><span><b>${esc(a.code)}</b><br>${esc(a.name)}</span></label>`).join('') || (page.from ? '<p class="mute">ห้องนี้ไม่มีครุภัณฑ์</p>' : '')}</div></div>`,
+  `<div class="card"><h2>2 · ไปที่ใดและใครขอ</h2>${formOf('move', `${select('buildingId', 'อาคารใหม่', db.version ? buildingList() : [], to.buildingId, 'เลือก', 'required data-rooms')}${select('room', 'ห้องใหม่', roomList(to.buildingId), to.room, 'เลือก', 'required')}${input('purpose', 'เพื่อไปใช้ในงาน', q ? q.data.purpose : '', 'required')}${input('requester', 'ผู้ขอ', q ? q.name : db.me.name, 'required')}${input('title', 'ตำแหน่ง', q ? q.position : '')}${input('department', 'กลุ่มสาระ / ฝ่ายงาน', q ? q.unit : '')}`, 'ออกแบบขอเคลื่อนย้าย')}</div>`)}`;
 };
 FORMS.moveFind = (form, f, b) => busy(b, async () => {
   const list = [];
@@ -59,7 +65,7 @@ FORMS.moveFind = (form, f, b) => busy(b, async () => {
 FORMS.move = (form, f, b) => {
   const ids = [...document.querySelectorAll('#movePick input:checked')].map((x) => x.value);
   if (!ids.length) return message('เลือกครุภัณฑ์จากห้องเดิมก่อน', true);
-  busy(b, async () => openCreated(await call_('createMove', { ...f, ids })));
+  busy(b, async () => openCreated(await call_('createMove', { ...f, ids, requestId: page.request ? page.request.id : '' })));
 };
 ACTS.moveOne = () => { const a = page.data.asset; go({ name: 'move', from: { buildingId: a.buildingId, room: a.room }, list: [a], pick: a.id }); };
 

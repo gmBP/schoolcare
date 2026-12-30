@@ -11,7 +11,7 @@
 </head>
 <body>
 <header><div class="in"><img class="logo" src="logo.png" alt="ตราโรงเรียนบางพลีราษฎร์บำรุง"><div class="brand"><b>School Care</b><span>โรงเรียนบางพลีราษฎร์บำรุง</span></div>
-  <nav hidden aria-label="เมนูหลัก"><button type="button" data-go="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>หน้าแรก</button><button type="button" data-go="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>แจ้งซ่อม</button><button type="button" data-go="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16H7zM10 9h4M10 13h4"/></svg>งานของฉัน</button></nav>
+  <nav hidden aria-label="เมนูหลัก"><button type="button" data-go="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg>หน้าแรก</button><button type="button" data-go="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>แจ้งซ่อม</button><button type="button" data-go="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16H7zM10 9h4M10 13h4"/></svg>งานของฉัน</button><button type="button" data-go="request" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v7h16v-7M12 15V4M8 8l4-4 4 4"/></svg>ยื่นเรื่อง</button></nav>
   <div class="me"><span id="who"></span><button type="button" id="change" hidden>เปลี่ยนผู้ใช้</button><a class="button" id="staffLink" href="staff.html">สำหรับเจ้าหน้าที่</a></div></div></header>
 <div class="hero" hidden><img class="banner" src="img/banner.webp" alt=""><div class="in"><div>
   <h1>แจ้งซ่อมและดูแลอาคารของโรงเรียน</h1><p>แจ้งซ่อม ติดตามงาน และดูประวัติอาคารและครุภัณฑ์ในที่เดียว</p>
@@ -66,11 +66,13 @@
     </div></div>
   </form>
   <div id="scan" hidden></div>
-  <div id="mine" class="card" hidden><h2>งานแจ้งซ่อมของฉัน</h2><div id="list" class="cards"></div></div>
+  <div id="request" hidden></div>
+  <div id="mine" class="card" hidden><div class="row"><h2>งานแจ้งซ่อมของฉัน</h2><p id="mineTabs" hidden><button type="button" value="" class="primary">ของฉัน</button> <button type="button" value="all">ทั้งหมด</button></p></div><form id="allFilter" hidden></form><div id="list" class="cards"></div></div>
 </main>
 <script src="config.js"></script>
 <script src="demo.js"></script>
 <script src="common.js"></script>
+<script src="request.js"></script>
 <script src="index.js"></script>
 </body>
 </html>

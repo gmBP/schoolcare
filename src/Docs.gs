@@ -57,6 +57,7 @@ function getPhoto_(token, type, key, id) {
   if (type === 'inspection') { const c = row('inspections', 'id'); if (c.id && can(c.buildingId, '')) ids = json_(c.files, []); }
   if (type === 'need') { const c = row('needs', 'id'); if (c.id && can(c.buildingId, '')) ids = json_(c.files, []).concat(json_(c.afterFiles, [])); }
   if (type === 'building' && can(String(key), '')) ids = Object.values(json_(row('buildings', 'id').files, {}));
+  if (type === 'request') { const r = row('requests', 'id'); if (r.id && canEdit_(me, requestArea_(r))) ids = json_(r.files, []); }
   if (type === 'paper' && canEdit_(me, docArea_(key))) ids = [row('papers', 'no').file];
   if (ids.filter(Boolean).indexOf(String(id)) < 0) throw userError_('ไม่พบรูป');
   return readPhoto_(id);
@@ -294,7 +295,11 @@ function mail_(to, subject, body) {
 /** แจ้งผู้ลงนามขั้นถัดไป เฉพาะเอกสารที่เปิดลงนามออนไลน์ หรือแจ้งผู้จัดทำเมื่อจบ */
 function mailNext_(no) {
   const f = anyDoc_(no);
-  if (!f.open) return mailOwner_(no, f.row.status === DOC.REJECTED || f.row.status === CREDIT.REJECTED ? 'ไม่อนุมัติ' : 'ลงนามครบแล้ว', '');
+  if (!f.open) {
+    const what = f.row.status === DOC.REJECTED || f.row.status === CREDIT.REJECTED ? 'ไม่อนุมัติ' : 'ลงนามครบแล้ว';
+    if (f.type === 'doc' || f.type === 'credit') mailRequester_(requestOf_(no), what, '');
+    return mailOwner_(no, what, '');
+  }
   const s = f.steps.find((x) => !x.result);
   if (onlineSet_()[f.online] && s && s.email && wantsMail_(s.email, 'queue')) mail_(s.email, 'รอท่านลงนาม ' + no, f.title + '\n' + f.detail);
 }

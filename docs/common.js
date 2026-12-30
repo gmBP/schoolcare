@@ -1,5 +1,11 @@
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const option = (value, label, chosen) => `<option value="${esc(value)}"${String(value) === String(chosen) ? ' selected' : ''}>${esc(label)}</option>`;
+const options = (list, chosen, blank) => (blank === undefined ? '' : option('', blank, chosen)) + list.map((x) => (Array.isArray(x) ? option(x[0], x[1], chosen) : option(x, x, chosen))).join('');
+const input = (name, label, value, extra) => `<label>${esc(label)}<input name="${name}" value="${esc(value)}" ${extra || ''}></label>`;
+const select = (name, label, list, chosen, blank, extra) => `<label>${esc(label)}<select name="${name}" ${extra || ''}>${options(list, chosen, blank)}</select></label>`;
+/** คอลัมน์บนจอกว้างตามต้นแบบ จอแคบเรียงลงมา */
+const cols = (kind, ...list) => `<div class="cols ${kind}">${list.map((x) => `<div class="col">${x}</div>`).join('')}</div>`;
 // รายการเลือกชุดเดียวกับระบบจองรถ มี "อื่นๆ" ให้พิมพ์เอง
 const FREE = 'อื่นๆ โปรดระบุ';
 const LISTS = {

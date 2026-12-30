@@ -120,10 +120,6 @@ $('#signout').onclick = () => { message(''); signedOut(); };
 
 // ---------- ส่วนประกอบ ----------
 
-const option = (value, label, chosen) => `<option value="${esc(value)}"${String(value) === String(chosen) ? ' selected' : ''}>${esc(label)}</option>`;
-const options = (list, chosen, blank) => (blank === undefined ? '' : option('', blank, chosen)) + list.map((x) => (Array.isArray(x) ? option(x[0], x[1], chosen) : option(x, x, chosen))).join('');
-const input = (name, label, value, extra) => `<label>${esc(label)}<input name="${name}" value="${esc(value)}" ${extra || ''}></label>`;
-const select = (name, label, list, chosen, blank, extra) => `<label>${esc(label)}<select name="${name}" ${extra || ''}>${options(list, chosen, blank)}</select></label>`;
 /** เลือกจากรายชื่อ หรือเลือก "เพิ่มใหม่" แล้วพิมพ์ */
 const NEW = '__new';
 const orNew = (name, label, list, value, noun, blank, extra) => `<div><label>${esc(label)}<select name="${name}" data-ornew ${extra || ''}>${options([...(value && !list.includes(value) ? [value] : []), ...list, [NEW, '+ เพิ่ม' + noun + 'ใหม่']], value, blank)}</select></label>
@@ -142,8 +138,6 @@ const buildingList = () => db.buildings.map((b) => [b.id, b.name]);
 const roomsOf = (id) => db.rooms.filter((r) => r.buildingId === id).sort((a, b) => a.number.localeCompare(b.number, 'th', { numeric: true }));
 const roomList = (id) => roomsOf(id).map((r) => [r.number, r.number + ' ' + r.name]);
 const personName = (email) => (db.people.find((p) => p.email === email) || { name: email }).name;
-/** คอลัมน์บนจอกว้างตามต้นแบบ จอแคบเรียงลงมา */
-const cols = (kind, ...list) => `<div class="cols ${kind}">${list.map((x) => `<div class="col">${x}</div>`).join('')}</div>`;
 /** ประวัติแบบรายการ อ่านได้ในคอลัมน์แคบ */
 /** วันที่ในข้อความประวัติเก็บเป็น 2026-12-29 */
 const thaiDays = (text) => String(text || '').replace(/\d{4}-\d\d-\d\d/g, thaiDate);
@@ -170,7 +164,7 @@ const canSetUp = () => db.me.owner || ['หัวหน้างาน', 'เจ
 const assetExtras = (a) => [['brand', 'ยี่ห้อ/รุ่น'], ['spec', 'ลักษณะ/คุณสมบัติ (เช่น BTU)'], ['machineNo', 'รหัสเครื่อง (แอร์)'], ['seller', 'ผู้ขาย'], ['sellerAddress', 'ที่อยู่ผู้ขาย'], ['sellerPhone', 'โทรผู้ขาย'], ['budget', 'ประเภทงบประมาณ'], ['method', 'วิธีการที่ได้มา'], ['docNo', 'เลขที่เอกสารจัดซื้อ']].map(([k, t]) => input(k, t, a[k])).join('');
 const templateOf = (a) => db.templates.find((t) => t.key === 'asset:' + a.id || t.key === a.typeCode);
 /** หน้าเว็บอัปเดตเองได้ แต่ระบบหลังบ้านต้องให้เจ้าของวางโค้ดใหม่ */
-const oldBackend = () => (db.version || !db.me.owner ? '' : '<div class="card"><h2>เมนูใหม่พร้อมแล้ว รออัปเดตระบบหลังบ้าน</h2><p>วางไฟล์ SchoolCare.gs ชุดใหม่ใน Apps Script รัน setup หนึ่งครั้ง แล้วทำให้ใช้งานได้เวอร์ชันใหม่ เมนูบำรุงรักษา ปรับปรุง เอกสาร และรายงานจะขึ้นเอง</p></div>');
+const oldBackend = () => (db.version >= 3 || !db.me.owner ? '' : '<div class="card"><h2>เมนูใหม่พร้อมแล้ว รออัปเดตระบบหลังบ้าน</h2><p>วางไฟล์ SchoolCare.gs ชุดใหม่ใน Apps Script รัน setup หนึ่งครั้ง แล้วทำให้ใช้งานได้เวอร์ชันใหม่ เมนูใหม่จะขึ้นเอง</p></div>');
 
 /** อาคารหรือห้องที่ได้รับมอบหมายในปีงบนี้ */
 const myDuties = () => db.duties.filter((d) => d.email === db.me.email && d.fy === String(db.fy))
@@ -252,7 +246,7 @@ const VIEWS = {
     const jobs = queue(pending);
     kpis([[jobs.length, 'งานซ่อมค้าง'], [urgent(jobs), 'เร่งด่วน', 'warn'], [total.total, db.me.role === 'ผู้รับผิดชอบ' ? 'ครุภัณฑ์ที่ดูแล' : 'ครุภัณฑ์'], [total.bad, 'สภาพไม่ปกติ', 'warn']]);
     const title = db.me.role === 'ผู้รับผิดชอบ' ? 'งานซ่อมในที่ที่ฉันดูแล' : 'งานซ่อมที่รอดำเนินการ' + (oneArea() && !allAreas ? ' สาย' + db.me.area : '');
-    $('#view').innerHTML = oldBackend() + cols('c2', listCard(title, jobs.slice(0, 5), true), `${queueCard()}
+    $('#view').innerHTML = oldBackend() + cols('c2', listCard(title, jobs.slice(0, 5), true), `${queueCard()}${requestCard()}
       <div class="card"><h2>ความรับผิดชอบของฉัน ปีงบ ${db.fy}</h2>
       ${table(['อาคาร', 'ห้อง', 'รับผิดชอบตาม'], mine.map((d) => `<tr><td><button class="link" data-building="${esc(d.buildingId)}">${esc(buildingName(d.buildingId))}</button></td><td>${esc(d.room || 'ทั้งอาคาร')}</td><td>${esc(d.basis + ' ' + d.unit)}</td></tr>`))}</div>`);
   },
@@ -351,6 +345,7 @@ const VIEWS = {
       ${db.staff ? `<div class="card"><h2>ผู้ใช้และสิทธิ์</h2>
         ${table(['ชื่อ', 'อีเมล', 'ระดับ', 'สายงาน', ''], db.staff.map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.email)}</td><td>${esc(s.role)}</td><td>${esc(s.area)}</td><td><button class="link" data-staff="${esc(s.email)}">แก้ไข</button></td></tr>`))}
         <div id="form"></div><p><button data-staff="">เพิ่มผู้ใช้</button></p></div>` : ''}
+      ${grantCard(false)}
       ${cols(canSetUp() ? (demo ? 'half' : 'c3') : 'half', ...[account, demo ? '' : password, ...signerCards(), ...(canCredit() ? [techCard(false)] : []), ...(db.version ? [onlineCard(false), canDocs() ? signatureCard() : `<div class="card"><h2>การแจ้งเตือน</h2>${act('go', 'ดูการแจ้งเตือนและตั้งค่าอีเมล', { to: 'notices' })}</div>`, canCredit() ? importCard() : ''] : [])].filter(Boolean))}`;
   },
 };

@@ -42,6 +42,8 @@ function seed() {
   const today = now_().slice(0, 10);
   [1, 2, 3, 4].forEach((i) => run('signStep', token, roof, i, { result: 'yes', date: today }));
   run('workRepair', token, roof, { done: 'yes', doneBy: 'ช่างสมมติ', items: [{ action: 'เปลี่ยนแผ่นฝ้าและอุดรอยรั่ว', result: 'ใช้งานได้', cost: '600' }] });
+  run('saveGrant', token, { email: who.email, name: who.name, unit: who.department, kinds: Object.keys(REQUEST_KINDS) });
+  run('submitRequest', teacher, { ...who, kind: 'reno', unit: who.department, subject: 'พื้นห้องพักครู', place: 'ห้อง 112', problem: 'กระเบื้องแตกหลายจุด เสี่ยงต่อการสะดุดล้ม', add: ['รื้อกระเบื้องเดิม', 'ปูกระเบื้องชนิดกันลื่น'], estimate: '18000' });
   run('saveDuty', token, { buildingId, fy: String(db.fy), email: 'keeper@bp-school.ac.th', basis: 'ได้รับมอบหมาย' });
 }
 if (!data.sheets[TABLES.staff[0]]) {

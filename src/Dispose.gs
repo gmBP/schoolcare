@@ -79,13 +79,17 @@ function createDisposal_(token, input) {
   const normal = input.normal === true;
   const data = normal ? {} : { people: people_(input.people), days: number_(input.days, 'กำหนดรายงานผล') || '15' };
   data.requester = text_(input.requester, 'ผู้ขออนุญาต', 100) || me.name;
+  let request = null;
   const no = withLock_(() => {
+    if (input.requestId) request = takeRequest_(me, input.requestId, 'dispose');
     data.items = takeItems_(me, input.items);
     const files = savePhotos_('อค.07', input.photos, MAX_DOC_PHOTOS);
-    const d = addDoc_(me, normal ? 'dispose' : 'committee', { subject: normal ? 'ขออนุญาตจำหน่ายครุภัณฑ์ตามรายการ' : 'ขอแต่งตั้งคณะกรรมการสอบหาข้อเท็จจริง', data: data, files: files });
+    const d = addDoc_(me, normal ? 'dispose' : 'committee', { subject: normal ? 'ขออนุญาตจำหน่ายครุภัณฑ์ตามรายการ' : 'ขอแต่งตั้งคณะกรรมการสอบหาข้อเท็จจริง', data: data, files: files.length || !request ? files : json_(request.files, []) });
     setStatus_(data.items, me.email, WAITING, 'เสนอจำหน่าย ' + d.no);
+    linkRequest_(me, request, d.no);
     return d.no;
   });
+  mailRequester_(request, 'รับเรื่องแล้ว', '');
   mailNext_(no);
   return Object.assign(staffLoad_(token), { created: no });
 }
@@ -206,7 +210,9 @@ function createMove_(token, input) {
   const ids = (Array.isArray(input.ids) ? input.ids : []).map(String);
   if (!ids.length || ids.length > 30) throw userError_('เลือกครุภัณฑ์ 1 ถึง 30 รายการ');
   const data = { requester: text_(input.requester, 'ชื่อผู้ขอ', 100, true), title: text_(input.title, 'ตำแหน่ง', 100), department: text_(input.department, 'กลุ่มสาระ/ฝ่ายงาน', 100), purpose: text_(input.purpose, 'เพื่อใช้ในงาน', 200, true), to: { buildingId: building.id, building: building.name, room: room } };
+  let request = null;
   const no = withLock_(() => {
+    if (input.requestId) request = takeRequest_(me, input.requestId, 'move');
     const names = read_('buildings').reduce((o, b) => { o[b.id] = b.name; return o; }, {});
     data.items = ids.map((id) => {
       const a = findAsset_(id);
@@ -214,8 +220,11 @@ function createMove_(token, input) {
       if (a.status === SOLD || (a.buildingId === building.id && a.room === room)) throw userError_(a.code + ' ย้ายไปห้องนี้ไม่ได้');
       return { id: a.id, code: a.code, name: a.name, from: (names[a.buildingId] || '-') + ' / ' + (a.room || '-') };
     });
-    return addDoc_(me, 'move', { subject: 'ขอเคลื่อนย้ายครุภัณฑ์ ' + ids.length + ' รายการไป ' + building.name + ' ห้อง ' + room, buildingId: building.id, data: data }).no;
+    const made = addDoc_(me, 'move', { subject: 'ขอเคลื่อนย้ายครุภัณฑ์ ' + ids.length + ' รายการไป ' + building.name + ' ห้อง ' + room, buildingId: building.id, data: data }).no;
+    linkRequest_(me, request, made);
+    return made;
   });
+  mailRequester_(request, 'รับเรื่องแล้ว', '');
   mailNext_(no);
   return Object.assign(staffLoad_(token), { created: no });
 }

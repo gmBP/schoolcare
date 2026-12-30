@@ -166,15 +166,30 @@ function notify_(r, buildingName) {
   }
 }
 
-/** เฉพาะงานของผู้ที่ยืนยันอีเมลแล้ว ไม่ส่งเบอร์โทรและรูป */
+/** ข้อมูลงานที่ผู้แจ้งทั่วไปเห็นได้ ไม่มีเบอร์โทร อีเมล และรูป */
+function openRepairs_(list) {
+  const names = read_('buildings').reduce((o, b) => { o[b.id] = b.name; return o; }, {});
+  return list.map((r) => {
+    const waiting = json_(r.steps, []).find((s) => !s.result);
+    return { no: r.no, createdAt: r.createdAt, status: r.status, place: (names[r.buildingId] || '') + (r.room ? ' ห้อง ' + r.room : ''), detail: r.detail, waiting: r.status === REPAIR.SIGNING && waiting ? waiting.role : '',
+      name: r.name, department: r.department, urgency: r.urgency };
+  });
+}
+
+/** เฉพาะงานของผู้ที่ยืนยันอีเมลแล้ว */
 function getMyRepairs_(token) {
   const email = requireUser_(token);
-  const names = read_('buildings').reduce((o, b) => { o[b.id] = b.name; return o; }, {});
-  return read_('repairs').filter((r) => r.email === email).reverse().slice(0, 50).map((r) => {
-    const steps = json_(r.steps, []);
-    const waiting = steps.find((s) => !s.result);
-    return { no: r.no, createdAt: r.createdAt, status: r.status, place: (names[r.buildingId] || '') + (r.room ? ' ห้อง ' + r.room : ''), detail: r.detail, waiting: r.status === REPAIR.SIGNING && waiting ? waiting.role : '' };
-  });
+  return openRepairs_(read_('repairs').filter((r) => r.email === email).reverse().slice(0, 50));
+}
+
+/** อค.04 เป็นข้อมูลเปิดเผยในโรงเรียน ทุกคนที่ยืนยันอีเมลแล้วดูได้ทุกงาน แยกตามปีงบประมาณ */
+function getAllRepairs_(token, fy) {
+  requireUser_(token);
+  const all = read_('repairs');
+  const now = String(fiscalYear_());
+  const year = /^25\d\d$/.test(String(fy)) ? String(fy) : now;
+  const list = all.filter((r) => String(fiscalYear_(r.createdAt)) === year);
+  return { fy: year, years: Array.from(new Set([now].concat(all.map((r) => String(fiscalYear_(r.createdAt)))))).sort().reverse(), total: list.length, list: openRepairs_(list.reverse().slice(0, 1000)) };
 }
 
 // ---------- เจ้าหน้าที่ ----------

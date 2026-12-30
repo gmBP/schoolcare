@@ -72,7 +72,9 @@ function saveCredit_(token, input) {
   const total = creditTotal_(items);
 
   let no;
+  let request = null;
   withLock_(() => {
+    if (input.requestId) request = takeRequest_(me, input.requestId, 'credit');
     const credits = read_('credits');
     const repairs = read_('repairs');
     nos.forEach((n) => {
@@ -83,7 +85,9 @@ function saveCredit_(token, input) {
     append_('credits', { no: no, createdAt: now_(), updatedAt: now_(), kind: kind, status: CREDIT.NEW, supplier: supplier, requester: requester,
       repairs: JSON.stringify(nos), items: JSON.stringify(items), total: total, steps: JSON.stringify(creditSteps_(kind)) });
     log_(no, me.email, 'ออกใบขอเครดิต', supplier + (total && ' ' + total + ' บาท'));
+    linkRequest_(me, request, no);
   });
+  mailRequester_(request, 'รับเรื่องแล้ว', '');
   return Object.assign(staffLoad_(token), { created: no });
 }
 

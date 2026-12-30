@@ -46,14 +46,15 @@ VIEWS.creditNew = () => {
   const kinds = Object.keys(KIND).filter(canCreditKind);
   const kind = page.kind || kinds.find((k) => db.buyable.some((r) => r.kind === k)) || kinds[0];
   const jobs = db.buyable.filter((r) => r.kind === kind);
-  const officer = (db.signers[kind][0] || {}).name || '';
+  const q = page.request;
+  const officer = q ? q.name : (db.signers[kind][0] || {}).name || '';
   const suppliers = [...new Set(db.credits.map((c) => c.supplier))];
   $('#view').innerHTML = `<div class="card"><div class="row"><h1>ออกใบขอเครดิต</h1><button data-go="credits">กลับ</button></div>
-      <p>${kinds.map((k) => `<button data-newcredit="${k}" class="${k === kind ? 'primary' : ''}">${KIND[k].label}</button>`).join(' ')}</p></div>
+      <p>${kinds.map((k) => `<button data-newcredit="${k}" class="${k === kind ? 'primary' : ''}">${KIND[k].label}</button>`).join(' ')}</p></div>${requestNote()}${q && !db.buyable.some((r) => r.no === q.data.repairNo) ? `<div class="card"><p>งาน <b>${esc(q.data.repairNo)}</b> ยังไม่มีรายการอะไหล่ในผลตรวจ หรืออยู่ในใบอื่นแล้ว ลงผลตรวจของงานก่อน จึงออก อค.03 ให้เรื่องนี้ได้</p></div>` : ''}
     ${jobs.length ? `<form data-credit-new="${kind}">${cols('half', `<div class="card"><h2>1 · เลือกงาน (ไม่เกิน 9)</h2>
-      ${jobs.map((r) => `<label class="pick"><input type="checkbox" data-buy="${esc(r.no)}"><span><b>${esc(r.no)}</b> ${esc(place(r))}<br><span class="mute">${esc(r.detail)}</span></span></label>`).join('')}</div>`,
-    `<div class="card"><h2>2 · ร้านและรายการ</h2><div class="fields">${orNew('supplier', 'ผู้ให้เครดิตสินค้า', suppliers, '', 'ร้าน', 'เลือกร้าน', 'required')}${input('requester', 'ชื่อผู้ขอ', officer)}
-      <div class="materials"><span>รายการสินค้า (ดึงจากผลตรวจเมื่อเลือกงาน แก้ได้ · ราคาเว้นว่างไว้ให้ร้านเขียนในใบที่พิมพ์)</span><div id="rows">${creditRow({}, 0)}</div><button type="button" data-addrow>เพิ่มรายการ</button></div></div>
+      ${jobs.map((r) => `<label class="pick"><input type="checkbox" data-buy="${esc(r.no)}"${q && q.data.repairNo === r.no ? ' checked' : ''}><span><b>${esc(r.no)}</b> ${esc(place(r))}<br><span class="mute">${esc(r.detail)}</span></span></label>`).join('')}</div>`,
+    `<div class="card"><h2>2 · ร้านและรายการ</h2><div class="fields">${orNew('supplier', 'ผู้ให้เครดิตสินค้า', suppliers, q ? q.data.supplier : '', 'ร้าน', 'เลือกร้าน', 'required')}${input('requester', 'ชื่อผู้ขอ', officer)}
+      <div class="materials"><span>รายการสินค้า (ดึงจากผลตรวจเมื่อเลือกงาน แก้ได้ · ราคาเว้นว่างไว้ให้ร้านเขียนในใบที่พิมพ์)</span><div id="rows">${(q ? q.data.items : [{}]).map(creditRow).join('')}</div><button type="button" data-addrow>เพิ่มรายการ</button></div></div>
       <button class="primary">ออกใบ อค.03</button></div>`)}</form>`
     : '<div class="card"><p class="mute">ยังไม่มีงานที่ขอเครดิตได้ ลงรายการอะไหล่ในผลตรวจของงานซ่อมก่อน</p></div>'}`;
 };
@@ -190,7 +191,7 @@ function creditSubmit(form, f, button) {
     if (kind) {
       const items = [...form.querySelectorAll('[data-material]')].map((row) => Object.fromEntries([...row.querySelectorAll('input')].map((x) => [x.name, x.value.trim()])));
       const repairs = [...form.querySelectorAll('[data-buy]:checked')].map((x) => x.dataset.buy);
-      db = await call_('saveCredit', { kind, supplier: f.supplier, requester: f.requester, repairs, items });
+      db = await call_('saveCredit', { kind, supplier: f.supplier, requester: f.requester, repairs, items, requestId: page.request ? page.request.id : '' });
       go({ name: 'credit', no: db.created });
       return message('ออกใบ ' + db.created + ' แล้ว');
     }

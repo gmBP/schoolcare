@@ -1,7 +1,7 @@
 // ไฟล์นี้สร้างด้วย npm run demo ห้ามแก้ตรง ๆ ใช้เฉพาะเมื่อยังไม่ได้ใส่ API_URL
 function createDemo() {
 // จำลองบริการของ Apps Script ในเบราว์เซอร์ สำหรับโหมดทดลองเท่านั้น ข้อมูลอยู่ในเครื่องของผู้ลอง
-const STORE_KEY = 'schoolcare-demo-10';
+const STORE_KEY = 'schoolcare-demo-11';
 let random = Math.random;
 const OWNER = 'demo@bp-school.ac.th';
 const memory = typeof localStorage === 'undefined' ? null : localStorage;
@@ -65,14 +65,15 @@ const Utilities = {
 // ระบบหลังบ้าน School Care: หน้าเว็บอยู่บน GitHub Pages (docs/) และเรียกเข้ามาทาง doPost
 //
 // ลิงก์นี้เปิดสาธารณะ ใครก็เรียกได้ ทุกคำสั่งจึงต้องตรวจสิทธิ์เอง
-// ผู้แจ้งทั่วไปใช้ได้เฉพาะคำสั่งแจ้งซ่อม คำสั่งของเจ้าหน้าที่ต้องมี token
+// ผู้แจ้งทั่วไปใช้ได้เฉพาะคำสั่งแจ้งซ่อม และยื่นเรื่องเมื่อได้รับสิทธิ์ คำสั่งของเจ้าหน้าที่ต้องมี token
 
 // เป็นฟังก์ชันเพราะ Apps Script โหลดไฟล์ทีละไฟล์ ค่าที่อ้างถึงไฟล์อื่นจึงต้องอ่านตอนใช้งาน
 function actions_() {
   return {
     // ผู้แจ้งทั่วไป
     getPlaces: getPlaces_, getRoomAssets: getRoomAssets_, scanAsset: scanAsset_, scanRoom: scanRoom_,
-    userRequestCode: userRequestCode_, userVerifyCode: userVerifyCode_, submitRepair: submitRepair_, getMyRepairs: getMyRepairs_,
+    userRequestCode: userRequestCode_, userVerifyCode: userVerifyCode_, submitRepair: submitRepair_, getMyRepairs: getMyRepairs_, getAllRepairs: getAllRepairs_,
+    getRequests: getRequests_, submitRequest: submitRequest_, cancelRequest: cancelRequest_,
     // เจ้าหน้าที่
     getRepair: getRepair_, getRepairPhoto: getRepairPhoto_, planRepair: planRepair_, saveFinding: saveFinding_, removeTech: removeTech_,
     saveCredit: saveCredit_, markCreditPrinted: markCreditPrinted_, signCredit: signCredit_, undoCredit: undoCredit_, advanceCredit: advanceCredit_, priceCredit: priceCredit_, cancelCredit: cancelCredit_, markPrinted: markPrinted_,
@@ -80,6 +81,7 @@ function actions_() {
     staffSignIn: staffSignIn_, staffRequestCode: staffRequestCode_, staffVerifyCode: staffVerifyCode_,
     staffChangePassword: staffChangePassword_, staffSetPassword: staffSetPassword_,
     staffLoad: staffLoad_, saveStaff: saveStaff_, removeStaff: removeStaff_, saveDuty: saveDuty_, removeDuty: removeDuty_,
+    saveGrant: saveGrant_, removeGrant: removeGrant_, returnRequest: returnRequest_,
     saveBuilding: saveBuilding_, saveRoom: saveRoom_,
     findAssets: findAssets_, getAsset: getAsset_, receiveAssets: receiveAssets_, saveAsset: saveAsset_, moveAsset: moveAsset_,
     // เอกสาร ลงนามออนไลน์ แฟ้ม และการแจ้งเตือน
@@ -180,6 +182,9 @@ const TABLES = {
   needs: ['คำขอปรับปรุงอาคาร', [['id', 'รหัส'], ['createdAt', 'บันทึกเมื่อ'], ['buildingId', 'รหัสอาคาร'], ['place', 'รายการ'], ['use', 'ใช้สำหรับ'], ['budget', 'ประมาณการ'], ['detail', 'รายละเอียดงาน'], ['source', 'ที่มา'], ['files', 'รูปก่อนปรับปรุง'],
     ['improved', 'ผลการปรับปรุง'], ['stars', 'ประเมินตนเอง'], ['afterFiles', 'รูปหลังปรับปรุง'], ['by', 'ผู้บันทึก']]],
   oldRepairs: ['ประวัติซ่อมเดิม', [['id', 'รหัส'], ['assetId', 'รหัสครุภัณฑ์'], ['buildingId', 'รหัสอาคาร'], ['date', 'วันที่'], ['detail', 'รายการ'], ['doneBy', 'ผู้ดำเนินการ'], ['cost', 'จำนวนเงิน'], ['docNo', 'เลขที่เอกสาร'], ['by', 'ผู้นำเข้า']]],
+  grants: ['สิทธิ์ยื่นเรื่อง', [['id', 'รหัส'], ['email', 'อีเมล'], ['name', 'ชื่อ-สกุล'], ['unit', 'กลุ่ม'], ['kinds', 'เรื่องที่ยื่นได้']]],
+  requests: ['เรื่องที่ยื่น', [['id', 'รหัส'], ['createdAt', 'วันที่ยื่น'], ['updatedAt', 'แก้ไขล่าสุด'], ['kind', 'ชนิด'], ['status', 'สถานะ'], ['email', 'อีเมล'], ['name', 'ชื่อ-สกุล'], ['position', 'ตำแหน่ง'], ['unit', 'กลุ่ม'], ['phone', 'เบอร์ติดต่อ'],
+    ['subject', 'เรื่อง'], ['buildingId', 'รหัสอาคาร'], ['room', 'ห้อง'], ['data', 'รายละเอียด'], ['files', 'รูปถ่าย'], ['docNo', 'เลขที่เอกสาร'], ['note', 'เหตุผล'], ['by', 'ผู้รับเรื่อง']]],
   prefs: ['ตั้งค่า', [['key', 'รายการ'], ['value', 'ค่า']]],
   history: ['ประวัติ', [['at', 'เวลา'], ['ref', 'อ้างอิง'], ['who', 'ผู้ทำรายการ'], ['action', 'รายการ'], ['detail', 'รายละเอียด']]],
 };
@@ -542,7 +547,10 @@ function staffLoad_(token) {
     credits: me.role === ROLE.TECH || me.role === ROLE.KEEPER ? [] : read_('credits').reverse().slice(0, 200).map(creditView_),
     buyable: canEdit_(me, AREA.BUILDING) || canEdit_(me, AREA.ASSET) ? buyableList_(me) : [],
     signers: { asset: signers_('asset'), building: signers_('building') },
-    version: 2,
+    version: 3,
+    requests: waitingRequests_(me),
+    requestKinds: Object.keys(REQUEST_KINDS).map((k) => ({ key: k, label: REQUEST_KINDS[k].label, edit: manageKind_(me, k) })),
+    grants: manageKinds_(me).length ? read_('grants').map(grantView_) : null,
     docs: visibleDocs_(me).reverse().slice(0, 300).map(docView_),
     queue: myQueue_(me),
     online: onlineSet_(),
@@ -985,15 +993,30 @@ function notify_(r, buildingName) {
   }
 }
 
-/** เฉพาะงานของผู้ที่ยืนยันอีเมลแล้ว ไม่ส่งเบอร์โทรและรูป */
+/** ข้อมูลงานที่ผู้แจ้งทั่วไปเห็นได้ ไม่มีเบอร์โทร อีเมล และรูป */
+function openRepairs_(list) {
+  const names = read_('buildings').reduce((o, b) => { o[b.id] = b.name; return o; }, {});
+  return list.map((r) => {
+    const waiting = json_(r.steps, []).find((s) => !s.result);
+    return { no: r.no, createdAt: r.createdAt, status: r.status, place: (names[r.buildingId] || '') + (r.room ? ' ห้อง ' + r.room : ''), detail: r.detail, waiting: r.status === REPAIR.SIGNING && waiting ? waiting.role : '',
+      name: r.name, department: r.department, urgency: r.urgency };
+  });
+}
+
+/** เฉพาะงานของผู้ที่ยืนยันอีเมลแล้ว */
 function getMyRepairs_(token) {
   const email = requireUser_(token);
-  const names = read_('buildings').reduce((o, b) => { o[b.id] = b.name; return o; }, {});
-  return read_('repairs').filter((r) => r.email === email).reverse().slice(0, 50).map((r) => {
-    const steps = json_(r.steps, []);
-    const waiting = steps.find((s) => !s.result);
-    return { no: r.no, createdAt: r.createdAt, status: r.status, place: (names[r.buildingId] || '') + (r.room ? ' ห้อง ' + r.room : ''), detail: r.detail, waiting: r.status === REPAIR.SIGNING && waiting ? waiting.role : '' };
-  });
+  return openRepairs_(read_('repairs').filter((r) => r.email === email).reverse().slice(0, 50));
+}
+
+/** อค.04 เป็นข้อมูลเปิดเผยในโรงเรียน ทุกคนที่ยืนยันอีเมลแล้วดูได้ทุกงาน แยกตามปีงบประมาณ */
+function getAllRepairs_(token, fy) {
+  requireUser_(token);
+  const all = read_('repairs');
+  const now = String(fiscalYear_());
+  const year = /^25\d\d$/.test(String(fy)) ? String(fy) : now;
+  const list = all.filter((r) => String(fiscalYear_(r.createdAt)) === year);
+  return { fy: year, years: Array.from(new Set([now].concat(all.map((r) => String(fiscalYear_(r.createdAt)))))).sort().reverse(), total: list.length, list: openRepairs_(list.reverse().slice(0, 1000)) };
 }
 
 // ---------- เจ้าหน้าที่ ----------
@@ -1331,7 +1354,9 @@ function saveCredit_(token, input) {
   const total = creditTotal_(items);
 
   let no;
+  let request = null;
   withLock_(() => {
+    if (input.requestId) request = takeRequest_(me, input.requestId, 'credit');
     const credits = read_('credits');
     const repairs = read_('repairs');
     nos.forEach((n) => {
@@ -1342,7 +1367,9 @@ function saveCredit_(token, input) {
     append_('credits', { no: no, createdAt: now_(), updatedAt: now_(), kind: kind, status: CREDIT.NEW, supplier: supplier, requester: requester,
       repairs: JSON.stringify(nos), items: JSON.stringify(items), total: total, steps: JSON.stringify(creditSteps_(kind)) });
     log_(no, me.email, 'ออกใบขอเครดิต', supplier + (total && ' ' + total + ' บาท'));
+    linkRequest_(me, request, no);
   });
+  mailRequester_(request, 'รับเรื่องแล้ว', '');
   return Object.assign(staffLoad_(token), { created: no });
 }
 
@@ -1500,6 +1527,7 @@ function getPhoto_(token, type, key, id) {
   if (type === 'inspection') { const c = row('inspections', 'id'); if (c.id && can(c.buildingId, '')) ids = json_(c.files, []); }
   if (type === 'need') { const c = row('needs', 'id'); if (c.id && can(c.buildingId, '')) ids = json_(c.files, []).concat(json_(c.afterFiles, [])); }
   if (type === 'building' && can(String(key), '')) ids = Object.values(json_(row('buildings', 'id').files, {}));
+  if (type === 'request') { const r = row('requests', 'id'); if (r.id && canEdit_(me, requestArea_(r))) ids = json_(r.files, []); }
   if (type === 'paper' && canEdit_(me, docArea_(key))) ids = [row('papers', 'no').file];
   if (ids.filter(Boolean).indexOf(String(id)) < 0) throw userError_('ไม่พบรูป');
   return readPhoto_(id);
@@ -1737,7 +1765,11 @@ function mail_(to, subject, body) {
 /** แจ้งผู้ลงนามขั้นถัดไป เฉพาะเอกสารที่เปิดลงนามออนไลน์ หรือแจ้งผู้จัดทำเมื่อจบ */
 function mailNext_(no) {
   const f = anyDoc_(no);
-  if (!f.open) return mailOwner_(no, f.row.status === DOC.REJECTED || f.row.status === CREDIT.REJECTED ? 'ไม่อนุมัติ' : 'ลงนามครบแล้ว', '');
+  if (!f.open) {
+    const what = f.row.status === DOC.REJECTED || f.row.status === CREDIT.REJECTED ? 'ไม่อนุมัติ' : 'ลงนามครบแล้ว';
+    if (f.type === 'doc' || f.type === 'credit') mailRequester_(requestOf_(no), what, '');
+    return mailOwner_(no, what, '');
+  }
   const s = f.steps.find((x) => !x.result);
   if (onlineSet_()[f.online] && s && s.email && wantsMail_(s.email, 'queue')) mail_(s.email, 'รอท่านลงนาม ' + no, f.title + '\n' + f.detail);
 }
@@ -2049,9 +2081,15 @@ function saveReno_(token, input) {
   data.repairs = nos.filter((n) => known.some((r) => r.no === n));
   const subject = text_(input.subject, 'เรื่องที่ขอปรับปรุง', 200, true);
   const submit = input.submit === true;
+  let request = null;
   const no = withLock_(() => {
+    if (!input.no && input.requestId) request = takeRequest_(me, input.requestId, 'reno');
     const files = savePhotos_('อค.02', input.photos, MAX_DOC_PHOTOS);
-    if (!input.no) return addDoc_(me, 'reno', { subject: subject, buildingId: building.id, data: data, files: files, draft: !submit }).no;
+    if (!input.no) {
+      const made = addDoc_(me, 'reno', { subject: subject, buildingId: building.id, data: data, files: files.length || !request ? files : json_(request.files, []), draft: !submit }).no;
+      linkRequest_(me, request, made);
+      return made;
+    }
     const d = findDoc_(me, input.no);
     if (d.kind !== 'reno' || d.status !== DOC.DRAFT) throw userError_('แก้ได้เฉพาะร่าง');
     Object.assign(d, { subject: subject, buildingId: building.id, data: JSON.stringify(data), updatedAt: now_(), status: submit ? DOC.NEW : DOC.DRAFT }, files.length ? { files: JSON.stringify(files) } : {});
@@ -2059,6 +2097,7 @@ function saveReno_(token, input) {
     log_(d.no, me.email, submit ? 'เสนอเอกสาร' : 'แก้ร่าง', subject);
     return d.no;
   });
+  mailRequester_(request, 'รับเรื่องแล้ว', '');
   if (submit) mailNext_(no);
   return Object.assign(staffLoad_(token), { created: no });
 }
@@ -2169,13 +2208,17 @@ function createDisposal_(token, input) {
   const normal = input.normal === true;
   const data = normal ? {} : { people: people_(input.people), days: number_(input.days, 'กำหนดรายงานผล') || '15' };
   data.requester = text_(input.requester, 'ผู้ขออนุญาต', 100) || me.name;
+  let request = null;
   const no = withLock_(() => {
+    if (input.requestId) request = takeRequest_(me, input.requestId, 'dispose');
     data.items = takeItems_(me, input.items);
     const files = savePhotos_('อค.07', input.photos, MAX_DOC_PHOTOS);
-    const d = addDoc_(me, normal ? 'dispose' : 'committee', { subject: normal ? 'ขออนุญาตจำหน่ายครุภัณฑ์ตามรายการ' : 'ขอแต่งตั้งคณะกรรมการสอบหาข้อเท็จจริง', data: data, files: files });
+    const d = addDoc_(me, normal ? 'dispose' : 'committee', { subject: normal ? 'ขออนุญาตจำหน่ายครุภัณฑ์ตามรายการ' : 'ขอแต่งตั้งคณะกรรมการสอบหาข้อเท็จจริง', data: data, files: files.length || !request ? files : json_(request.files, []) });
     setStatus_(data.items, me.email, WAITING, 'เสนอจำหน่าย ' + d.no);
+    linkRequest_(me, request, d.no);
     return d.no;
   });
+  mailRequester_(request, 'รับเรื่องแล้ว', '');
   mailNext_(no);
   return Object.assign(staffLoad_(token), { created: no });
 }
@@ -2296,7 +2339,9 @@ function createMove_(token, input) {
   const ids = (Array.isArray(input.ids) ? input.ids : []).map(String);
   if (!ids.length || ids.length > 30) throw userError_('เลือกครุภัณฑ์ 1 ถึง 30 รายการ');
   const data = { requester: text_(input.requester, 'ชื่อผู้ขอ', 100, true), title: text_(input.title, 'ตำแหน่ง', 100), department: text_(input.department, 'กลุ่มสาระ/ฝ่ายงาน', 100), purpose: text_(input.purpose, 'เพื่อใช้ในงาน', 200, true), to: { buildingId: building.id, building: building.name, room: room } };
+  let request = null;
   const no = withLock_(() => {
+    if (input.requestId) request = takeRequest_(me, input.requestId, 'move');
     const names = read_('buildings').reduce((o, b) => { o[b.id] = b.name; return o; }, {});
     data.items = ids.map((id) => {
       const a = findAsset_(id);
@@ -2304,8 +2349,11 @@ function createMove_(token, input) {
       if (a.status === SOLD || (a.buildingId === building.id && a.room === room)) throw userError_(a.code + ' ย้ายไปห้องนี้ไม่ได้');
       return { id: a.id, code: a.code, name: a.name, from: (names[a.buildingId] || '-') + ' / ' + (a.room || '-') };
     });
-    return addDoc_(me, 'move', { subject: 'ขอเคลื่อนย้ายครุภัณฑ์ ' + ids.length + ' รายการไป ' + building.name + ' ห้อง ' + room, buildingId: building.id, data: data }).no;
+    const made = addDoc_(me, 'move', { subject: 'ขอเคลื่อนย้ายครุภัณฑ์ ' + ids.length + ' รายการไป ' + building.name + ' ห้อง ' + room, buildingId: building.id, data: data }).no;
+    linkRequest_(me, request, made);
+    return made;
   });
+  mailRequester_(request, 'รับเรื่องแล้ว', '');
   mailNext_(no);
   return Object.assign(staffLoad_(token), { created: no });
 }
@@ -2741,6 +2789,228 @@ function importOldRepairs_(token, rows, check) {
   });
 }
 
+// ยื่นเรื่อง อค. โดยผู้ได้รับสิทธิ์ของแต่ละกลุ่มสาระหรือกลุ่มงาน
+// อค.04 ทุกคนแจ้งและเห็นได้ จึงไม่อยู่ในรายการนี้ เรื่องอื่นเห็นเฉพาะผู้ที่ตั้งไว้ และเห็นเฉพาะของกลุ่มตัวเอง
+// คำขอยังไม่มีเลข อค. เจ้าหน้าที่ของสายงานตรวจและออกเอกสารจากคำขอ ผู้ยื่นติดตามต่อได้
+
+const REQUEST = { NEW: 'รอรับเรื่อง', TAKEN: 'รับเรื่องแล้ว', RETURNED: 'ไม่รับเรื่อง', CANCELLED: 'ยกเลิก' };
+// areas = สายงานที่รับเรื่อง และหัวหน้างานที่ตั้งสิทธิ์ได้
+const REQUEST_KINDS = {
+  reno: { label: 'อค.02 ขอปรับปรุงอาคาร', areas: ['อาคารสถานที่'] },
+  credit: { label: 'อค.03 ขอเครดิตสินค้า', areas: ['อาคารสถานที่', 'พัสดุ'] },
+  dispose: { label: 'อค.07 ขอจำหน่ายครุภัณฑ์', areas: ['พัสดุ'] },
+  move: { label: 'ขอเคลื่อนย้ายครุภัณฑ์', areas: ['พัสดุ'] },
+};
+const MAX_GRANTS = 300;
+
+const manageKind_ = (me, kind) => REQUEST_KINDS[kind].areas.some((a) => canManage_(me, a));
+const manageKinds_ = (me) => Object.keys(REQUEST_KINDS).filter((k) => manageKind_(me, k));
+const grantKinds_ = (g) => json_(g.kinds, []).filter((k) => Object.prototype.hasOwnProperty.call(REQUEST_KINDS, k));
+const grantView_ = (g) => Object.assign(clean_(g), { kinds: grantKinds_(g) });
+const grantsOf_ = (email) => read_('grants').filter((g) => g.email.toLowerCase() === email).map(grantView_).filter((g) => g.kinds.length);
+const requestArea_ = (r) => (r.kind === 'credit' ? KIND[json_(r.data, {}).kind].area : REQUEST_KINDS[r.kind].areas[0]);
+
+// ---------- ตั้งสิทธิ์ ----------
+
+/** หนึ่งแถวต่อคนต่อกลุ่ม หัวหน้างานแก้ได้เฉพาะเรื่องในสายของตน เรื่องของสายอื่นคงเดิม */
+function saveGrant_(token, input) {
+  const me = requireStaff_(token);
+  const mine = manageKinds_(me);
+  if (!mine.length) throw userError_('เฉพาะหัวหน้างานที่ตั้งสิทธิ์ยื่นเรื่องได้');
+  const email = checkEmail_(input.email);
+  const name = text_(input.name, 'ชื่อ-สกุล', 100, true);
+  const unit = text_(input.unit, 'กลุ่มสาระหรือกลุ่มงาน', 100, true);
+  const wanted = (Array.isArray(input.kinds) ? input.kinds : []).map(String);
+  withLock_(() => {
+    const all = read_('grants');
+    const old = all.find((g) => g.email.toLowerCase() === email && g.unit === unit);
+    const had = old ? grantKinds_(old) : [];
+    if (wanted.some((k) => mine.indexOf(k) < 0 && had.indexOf(k) < 0)) throw userError_('ให้สิทธิ์ได้เฉพาะเรื่องในสายงานของตน');
+    const kinds = Object.keys(REQUEST_KINDS).filter((k) => (mine.indexOf(k) < 0 ? had : wanted).indexOf(k) >= 0);
+    if (!kinds.length) throw userError_('กรุณาเลือกเรื่องที่ให้ยื่นได้อย่างน้อย 1 เรื่อง');
+    if (!old && all.length >= MAX_GRANTS) throw userError_('ตั้งสิทธิ์ครบจำนวนแล้ว');
+    const next = { email: email, unit: unit, name: name, kinds: JSON.stringify(kinds) };
+    if (old) update_('grants', Object.assign(next, { id: old.id, row: old.row })); else append_('grants', Object.assign(next, { id: Utilities.getUuid().slice(0, 8) }));
+    log_(email, me.email, old ? 'แก้สิทธิ์ยื่นเรื่อง' : 'ให้สิทธิ์ยื่นเรื่อง', unit + ' ' + kinds.map((k) => REQUEST_KINDS[k].label).join(', '));
+  });
+  return staffLoad_(token);
+}
+
+function removeGrant_(token, id) {
+  const me = requireStaff_(token);
+  const mine = manageKinds_(me);
+  withLock_(() => {
+    const g = read_('grants').find((x) => x.id === String(id));
+    if (!g) throw userError_('ไม่พบรายการ');
+    const left = grantKinds_(g).filter((k) => mine.indexOf(k) < 0);
+    if (left.length === grantKinds_(g).length) throw userError_('ไม่มีสิทธิ์ดำเนินการรายการนี้');
+    if (left.length) update_('grants', Object.assign(g, { kinds: JSON.stringify(left) })); else deleteRow_('grants', g.row);
+    log_(g.email, me.email, 'ยกเลิกสิทธิ์ยื่นเรื่อง', g.unit);
+  });
+  return staffLoad_(token);
+}
+
+// ---------- ผู้ยื่นเรื่อง ----------
+
+/** สิทธิ์ของผู้ใช้ และเรื่องของกลุ่มตัวเองเฉพาะชนิดที่ได้รับสิทธิ์ ไม่ส่งเบอร์โทรและอีเมลของผู้อื่น */
+function getRequests_(token) {
+  const email = requireUser_(token);
+  const grants = grantsOf_(email);
+  if (!grants.length) return { grants: [], list: [] };
+  const can = (unit, kind) => grants.some((g) => g.unit === unit && g.kinds.indexOf(kind) >= 0);
+  const names = read_('buildings').reduce((o, b) => { o[b.id] = b.name; return o; }, {});
+  const place = (id, room) => (names[id] || '') + (room ? ' ห้อง ' + room : '');
+  const docs = read_('docs');
+  const credits = read_('credits');
+  const state = (no) => {
+    const d = docs.find((x) => x.no === no) || credits.find((x) => x.no === no);
+    const waiting = d && (docOpen_(d) ? json_(d.steps, []).find((s) => !s.result) : null);
+    return d ? { status: d.status, waiting: waiting ? waiting.role : '', note: d.note } : {};
+  };
+  const requests = read_('requests');
+  const list = requests.filter((r) => can(r.unit, r.kind)).map((r) => Object.assign({ id: r.id, createdAt: r.createdAt, kind: r.kind, unit: r.unit, status: r.status, name: r.name, subject: r.subject, place: place(r.buildingId, r.room), docNo: r.docNo, waiting: '', note: r.note, mine: r.email === email },
+    r.docNo ? state(r.docNo) : {}));
+  // อค.02 ที่เจ้าหน้าที่ออกให้กลุ่มนี้โดยตรง
+  const linked = requests.map((r) => r.docNo);
+  docs.filter((d) => d.kind === 'reno' && d.status !== DOC.DRAFT && linked.indexOf(d.no) < 0).forEach((d) => {
+    const data = json_(d.data, {});
+    if (can(data.group, 'reno')) list.push(Object.assign({ id: d.no, createdAt: d.createdAt, kind: 'reno', unit: data.group, name: data.requester, subject: d.subject, place: place(d.buildingId, ''), docNo: d.no, mine: false }, state(d.no)));
+  });
+  return { grants: grants.map((g) => ({ unit: g.unit, kinds: g.kinds })), labels: Object.keys(REQUEST_KINDS).reduce((o, k) => { o[k] = REQUEST_KINDS[k].label; return o; }, {}), list: list.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, 200) };
+}
+
+/** ครุภัณฑ์จากห้องเดียวกันที่ผู้ยื่นเลือก */
+function requestAssets_(input, building, room, reason) {
+  const sent = Array.isArray(input.items) ? input.items : [];
+  if (!sent.length || sent.length > 30) throw userError_('เลือกครุภัณฑ์ 1 ถึง 30 รายการ');
+  const inRoom = getRoomAssets_(building.id, room);
+  const busy = busyAssets_();
+  return sent.map((x) => {
+    const a = inRoom.find((v) => v.id === String(x.id));
+    if (!a) throw userError_('ไม่พบครุภัณฑ์ในห้องนี้');
+    if (busy[a.id]) throw userError_(a.name + ' อยู่ระหว่างเอกสารจำหน่ายแล้ว');
+    return { id: a.id, code: a.code, name: a.name, reason: text_(x.reason, 'สภาพหรือเหตุผล', 200, reason) };
+  });
+}
+
+const REQUEST_SHAPES = {
+  reno(input, r) {
+    const add = lines_(input.add, 'รายการปรับปรุง');
+    if (!add.length) throw userError_('กรุณาระบุรายการปรับปรุงอย่างน้อย 1 ข้อ');
+    r.subject = text_(input.subject, 'เรื่องที่ขอปรับปรุง', 200, true);
+    return { place: text_(input.place, 'สถานที่', 150, true), problem: text_(input.problem, 'พบว่า', 600, true), add: add, estimate: number_(input.estimate, 'ประมาณการ') };
+  },
+  credit(input, r) {
+    const job = read_('repairs').find((x) => x.no === String(input.repairNo));
+    if (!job || [REPAIR.REJECTED, REPAIR.CANCELLED].indexOf(job.status) >= 0) throw userError_('กรุณาเลือกงานแจ้งซ่อมที่ใช้วัสดุ');
+    const items = (Array.isArray(input.items) ? input.items : []).filter((m) => String(m.name || '').trim()).map((m) => ({ name: text_(m.name, 'รายการ', 150), qty: number_(m.qty, 'จำนวน'), unit: text_(m.unit, 'หน่วย', 30) }));
+    if (!items.length || items.length > 30 || items.some((m) => !(Number(m.qty) > 0))) throw userError_('ระบุรายการสินค้า 1 ถึง 30 รายการ พร้อมจำนวน');
+    r.buildingId = job.buildingId;
+    r.room = job.room;
+    r.subject = 'ขอเครดิตสินค้า ' + items.length + ' รายการ สำหรับ ' + job.no;
+    return { kind: job.kind, repairNo: job.no, supplier: text_(input.supplier, 'ร้าน', 150), items: items };
+  },
+  dispose(input, r, building) {
+    const items = requestAssets_(input, building, r.room, true);
+    r.subject = 'ขอจำหน่ายครุภัณฑ์ ' + items.length + ' รายการ';
+    return { items: items };
+  },
+  move(input, r, building) {
+    const to = findBuilding_(input.toBuildingId);
+    const room = findRoom_(to.id, input.toRoom).number;
+    if (to.id === building.id && room === r.room) throw userError_('ห้องใหม่ต้องต่างจากห้องเดิม');
+    const items = requestAssets_(input, building, r.room, false);
+    r.subject = 'ขอเคลื่อนย้ายครุภัณฑ์ ' + items.length + ' รายการไป ' + to.name + ' ห้อง ' + room;
+    return { items: items, purpose: text_(input.purpose, 'เพื่อไปใช้ในงาน', 200, true), to: { buildingId: to.id, room: room } };
+  },
+};
+
+function submitRequest_(token, input) {
+  const email = requireUser_(token);
+  const kind = oneOf_(input.kind, Object.keys(REQUEST_KINDS), 'เรื่องที่ยื่น');
+  const unit = String(input.unit || '');
+  const allowed = () => { if (!grantsOf_(email).some((g) => g.unit === unit && g.kinds.indexOf(kind) >= 0)) throw userError_('ท่านยังไม่ได้รับสิทธิ์ยื่นเรื่องนี้ ติดต่อหัวหน้างานของสายงาน'); };
+  allowed();
+  const r = { id: Utilities.getUuid().slice(0, 8), kind: kind, status: REQUEST.NEW, email: email, unit: unit,
+    name: text_(input.name, 'ชื่อ-สกุล', 100, true), position: text_(input.position, 'ตำแหน่ง', 100, true), phone: text_(input.phone, 'เบอร์ติดต่อ', 20, true) };
+  const building = kind === 'credit' ? null : findBuilding_(input.buildingId);
+  if (building) {
+    r.buildingId = building.id;
+    r.room = kind === 'reno' ? '' : findRoom_(building.id, input.room).number;
+  }
+  r.data = JSON.stringify(REQUEST_SHAPES[kind](input, r, building));
+  if (r.data.length > 40000) throw userError_('รายละเอียดยาวเกินไป'); // ช่องในชีตเก็บได้ 50,000 ตัวอักษร
+  withLock_(() => {
+    allowed();
+    const today = now_().slice(0, 10);
+    const todays = read_('requests').filter((x) => x.createdAt.slice(0, 10) === today);
+    if (todays.filter((x) => x.email === email).length >= DAILY_PER_EMAIL || todays.length >= DAILY_ALL) throw userError_('วันนี้มีการยื่นเรื่องครบจำนวนแล้ว กรุณาติดต่อเจ้าหน้าที่');
+    r.createdAt = r.updatedAt = now_();
+    r.files = JSON.stringify(savePhotos_('คำขอ-' + r.id, input.photos, MAX_DOC_PHOTOS));
+    append_('requests', r);
+    log_(r.id, email, 'ยื่นเรื่อง', REQUEST_KINDS[kind].label + ' ' + r.subject);
+  });
+  const area = requestArea_(r);
+  read_('staff').filter((s) => (s.role === ROLE.HEAD || s.role === ROLE.OFFICER) && s.area === area && wantsMail_(s.email, 'job'))
+    .forEach((s) => mail_(s.email, 'มีเรื่องยื่นใหม่ ' + REQUEST_KINDS[kind].label, unit + ' โดย ' + r.name + '\n' + r.subject));
+  return getRequests_(token);
+}
+
+/** ผู้ยื่นถอนเรื่องของตนได้จนกว่าเจ้าหน้าที่รับเรื่อง */
+function cancelRequest_(token, id) {
+  const email = requireUser_(token);
+  withLock_(() => {
+    const r = read_('requests').find((x) => x.id === String(id) && x.email === email);
+    if (!r) throw userError_('ไม่พบเรื่องที่ยื่น');
+    if (r.status !== REQUEST.NEW) throw userError_('เจ้าหน้าที่ดำเนินการแล้ว ยกเลิกไม่ได้');
+    update_('requests', Object.assign(r, { status: REQUEST.CANCELLED, updatedAt: now_() }));
+    log_(r.id, email, 'ถอนเรื่องที่ยื่น', '');
+  });
+  return getRequests_(token);
+}
+
+// ---------- เจ้าหน้าที่รับเรื่อง ----------
+
+/** เรื่องที่รอรับ เฉพาะสายที่ผู้ใช้คนนี้ออกเอกสารได้ */
+function waitingRequests_(me) {
+  return read_('requests').filter((r) => r.status === REQUEST.NEW && canEdit_(me, requestArea_(r))).map((r) => Object.assign(clean_(r), { data: json_(r.data, {}), files: json_(r.files, []) }));
+}
+
+function returnRequest_(token, id, reason) {
+  const me = requireStaff_(token);
+  let r;
+  withLock_(() => {
+    r = takeRequest_(me, id);
+    update_('requests', Object.assign(r, { status: REQUEST.RETURNED, note: text_(reason, 'เหตุผล', 300, true), by: me.email, updatedAt: now_() }));
+    log_(r.id, me.email, 'ไม่รับเรื่อง', r.note);
+  });
+  mailRequester_(r, 'เจ้าหน้าที่ไม่รับเรื่อง', 'เหตุผล: ' + r.note);
+  return staffLoad_(token);
+}
+
+/** คำขอที่จะนำไปออกเอกสาร ต้องเรียกภายใน withLock_ */
+function takeRequest_(me, id, kind) {
+  const r = read_('requests').find((x) => x.id === String(id));
+  if (!r || (kind && r.kind !== kind) || !canEdit_(me, requestArea_(r))) throw userError_('ไม่พบเรื่องที่ยื่น');
+  if (r.status !== REQUEST.NEW) throw userError_('เรื่องนี้ดำเนินการไปแล้ว กรุณาเปิดรายการใหม่');
+  return r;
+}
+
+/** ผูกเลขเอกสารกับคำขอ ต้องเรียกภายใน withLock_ */
+function linkRequest_(me, r, no) {
+  if (!r) return;
+  update_('requests', Object.assign(r, { status: REQUEST.TAKEN, docNo: no, by: me.email, updatedAt: now_() }));
+  log_(no, me.email, 'รับเรื่องจาก' + r.unit, r.name);
+}
+
+function mailRequester_(r, what, note) {
+  if (!r) return;
+  try {
+    MailApp.sendEmail({ to: r.email, name: SENDER, subject: what + ' ' + (r.docNo || REQUEST_KINDS[r.kind].label), body: r.subject + (note ? '\n' + note : '') + '\n\nติดตามได้ที่เมนูยื่นเรื่องของ School Care' });
+  } catch (e) { console.error(e.stack || e); }
+}
+const requestOf_ = (no) => read_('requests').find((r) => r.docNo === String(no));
+
 // ข้อมูลสมมติของโหมดทดลอง และปุ่มเข้าใช้ตามระดับผู้ใช้
 const USERS = [
   [OWNER, 'ผู้ดูแลระบบ', 'ทำได้ทุกอย่าง'],
@@ -2785,6 +3055,8 @@ function seed() {
   const today = now_().slice(0, 10);
   [1, 2, 3, 4].forEach((i) => run('signStep', token, roof, i, { result: 'yes', date: today }));
   run('workRepair', token, roof, { done: 'yes', doneBy: 'ช่างสมมติ', items: [{ action: 'เปลี่ยนแผ่นฝ้าและอุดรอยรั่ว', result: 'ใช้งานได้', cost: '600' }] });
+  run('saveGrant', token, { email: who.email, name: who.name, unit: who.department, kinds: Object.keys(REQUEST_KINDS) });
+  run('submitRequest', teacher, { ...who, kind: 'reno', unit: who.department, subject: 'พื้นห้องพักครู', place: 'ห้อง 112', problem: 'กระเบื้องแตกหลายจุด เสี่ยงต่อการสะดุดล้ม', add: ['รื้อกระเบื้องเดิม', 'ปูกระเบื้องชนิดกันลื่น'], estimate: '18000' });
   run('saveDuty', token, { buildingId, fy: String(db.fy), email: 'keeper@bp-school.ac.th', basis: 'ได้รับมอบหมาย' });
 }
 if (!data.sheets[TABLES.staff[0]]) {

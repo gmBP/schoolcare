@@ -12,23 +12,24 @@ ACTS.renoTab = (b, d) => go({ name: 'renos', state: d.key });
 const lineRow = (name, v, i) => `<input name="${name}" value="${esc(v)}" maxlength="300" placeholder="ข้อ ${i + 1}" aria-label="ข้อ ${i + 1}">`;
 VIEWS.renoNew = () => {
   const d = page.doc;
-  const x = d ? d.data : { remove: [''], add: [''], clause: true, repairs: page.repair ? [page.repair.no] : [], group: 'งานอาคารสถานที่', division: 'กลุ่มบริหารทั่วไป', requester: db.me.name, place: page.repair ? place(page.repair) : '', problem: page.repair ? page.repair.detail : page.need ? page.need.detail : '', estimate: page.need ? page.need.budget : '' };
-  const bid = d ? d.buildingId : page.repair ? page.repair.buildingId : page.need ? page.need.buildingId : '';
+  const q = page.request;
+  const x = d ? d.data : q ? { ...q.data, remove: [''], clause: true, repairs: [], group: q.unit, division: 'กลุ่มบริหารทั่วไป', requester: q.name } : { remove: [''], add: [''], clause: true, repairs: page.repair ? [page.repair.no] : [], group: 'งานอาคารสถานที่', division: 'กลุ่มบริหารทั่วไป', requester: db.me.name, place: page.repair ? place(page.repair) : '', problem: page.repair ? page.repair.detail : page.need ? page.need.detail : '', estimate: page.need ? page.need.budget : '' };
+  const bid = d || q ? (d || q).buildingId : page.repair ? page.repair.buildingId : page.need ? page.need.buildingId : '';
   const jobs = db.repairs.filter((r) => r.kind === 'building' && r.status !== 'ยกเลิก').slice(0, 40);
-  $('#view').innerHTML = `${pageHead(d ? 'แก้ร่าง ' + d.no : 'สร้างบันทึก อค.02', act('go', 'กลับ', { to: 'renos' }))}<form data-form="reno">${cols('c3', `<div class="card"><h2>1 · เรื่องและสถานที่</h2>
-      ${input('subject', 'ขออนุญาตดำเนินการปรับปรุง', d ? d.subject : page.need ? page.need.place : '', 'required placeholder="เช่น พื้นกระเบื้องโรงอาหาร"')}${select('buildingId', 'อาคาร', buildingList(), bid, 'เลือก', 'required')}${input('place', 'ห้องหรือสถานที่', x.place, 'required')}
+  $('#view').innerHTML = `${pageHead(d ? 'แก้ร่าง ' + d.no : 'สร้างบันทึก อค.02', act('go', 'กลับ', { to: 'renos' }))}${requestNote()}<form data-form="reno">${cols('c3', `<div class="card"><h2>1 · เรื่องและสถานที่</h2>
+      ${input('subject', 'ขออนุญาตดำเนินการปรับปรุง', d || q ? (d || q).subject : page.need ? page.need.place : '', 'required placeholder="เช่น พื้นกระเบื้องโรงอาหาร"')}${select('buildingId', 'อาคาร', buildingList(), bid, 'เลือก', 'required')}${input('place', 'ห้องหรือสถานที่', x.place, 'required')}
       ${input('group', 'กลุ่ม / งาน', x.group, 'required')}${input('division', 'สังกัดกลุ่มบริหาร', x.division, 'required')}${area('problem', 'พบว่า (สรุปปัญหา)', x.problem, 'required maxlength="600"')}${input('requester', 'ผู้ขออนุญาต', x.requester, 'required')}</div>`,
   `<div class="card"><h2>2 · รายละเอียดงาน</h2><p class="label">รายการรื้อถอน</p><div class="lines">${(x.remove.length ? x.remove : ['']).map((v, i) => lineRow('remove', v, i)).join('')}</div><p>${act('lineAdd', '+ เพิ่มข้อรื้อถอน', { key: 'remove' })}</p>
       <p class="label">รายการปรับปรุง / ซ่อมแซมใหม่</p><div class="lines">${x.add.map((v, i) => lineRow('add', v, i)).join('')}</div><p>${act('lineAdd', '+ เพิ่มข้อปรับปรุง', { key: 'add' })}</p>
       <label class="pick"><input type="checkbox" name="clause" value="yes"${x.clause ? ' checked' : ''}><span>ใส่เงื่อนไขผู้รับจ้าง (มอก. และช่างชำนาญ)</span></label>${input('estimate', 'ประมาณการ (บาท · ถ้ามี)', x.estimate, 'inputmode="decimal"')}</div>`,
-  `<div class="card"><h2>3 · ภาพถ่ายและส่ง</h2>${photoInput(`ภาพก่อนปรับปรุง (ไม่เกิน 6 รูป)${d && d.files.length ? ` · มีแล้ว ${d.files.length} รูป เลือกใหม่จะแทนที่` : ''}`, 6)}
+  `<div class="card"><h2>3 · ภาพถ่ายและส่ง</h2>${photoInput(`ภาพก่อนปรับปรุง (ไม่เกิน 6 รูป)${(d || q) && (d || q).files.length ? ` · มีแล้ว ${(d || q).files.length} รูป เลือกใหม่จะแทนที่` : ''}`, 6)}
       ${jobs.length ? `<details${x.repairs.length ? ' open' : ''}><summary>อ้างอิงงานแจ้งซ่อม (ถ้ามี)</summary>${jobs.map((r) => `<label class="pick"><input type="checkbox" name="repairs" value="${esc(r.no)}"${x.repairs.includes(r.no) ? ' checked' : ''}><span><b>${esc(r.no)}</b> ${esc(place(r))}<br><span class="mute">${esc(r.detail)}</span></span></label>`).join('')}</details>` : ''}
       <div class="choice"><button value="draft">บันทึกร่าง</button><button class="primary" value="submit">ส่งเสนอ</button></div></div>`)}</form>`;
 };
 ACTS.lineAdd = (b, d) => { const list = b.parentNode.previousElementSibling; if (list.children.length < 15) list.insertAdjacentHTML('beforeend', lineRow(d.key, '', list.children.length)); };
 FORMS.reno = (form, f, b) => busy(b, async () => {
   const all = (name) => [...form.querySelectorAll(`[name=${name}]`)].map((x) => x.value.trim()).filter(Boolean);
-  const res = await call_('saveReno', { ...f, no: page.doc ? page.doc.no : '', remove: all('remove'), add: all('add'), clause: f.clause === 'yes', repairs: [...form.querySelectorAll('[name=repairs]:checked')].map((x) => x.value), photos: await takePhotos(form), submit: b.value === 'submit' });
+  const res = await call_('saveReno', { ...f, no: page.doc ? page.doc.no : '', requestId: page.request ? page.request.id : '', remove: all('remove'), add: all('add'), clause: f.clause === 'yes', repairs: [...form.querySelectorAll('[name=repairs]:checked')].map((x) => x.value), photos: await takePhotos(form), submit: b.value === 'submit' });
   await openCreated(res);
   message(b.value === 'submit' ? 'เสนอ ' + res.created + ' แล้ว พิมพ์เพื่อลงนามได้เลย' : 'บันทึกร่าง ' + res.created + ' แล้ว');
 });

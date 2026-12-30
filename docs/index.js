@@ -14,7 +14,6 @@ let wanted; // ห้องหรือครุภัณฑ์ที่จะ�
 const scanned = () => location.hash.match(/^#(asset|room)=(.+)$/); // มาจาก QR บนสติกเกอร์
 
 const form = $('#report');
-const option = (value, label) => `<option value="${esc(value)}">${esc(label)}</option>`;
 
 async function busy(button, work) {
   if (button) button.disabled = true;
@@ -39,15 +38,19 @@ function show(next) {
   showWho(ok ? user.name : '', 'ผู้แจ้งซ่อม', 'tone-all');
   $('.hero').hidden = !ok || view !== 'home';
   form.hidden = !ok || view !== 'report';
-  $('#mine').hidden = !ok || view === 'report' || view === 'scan';
+  $('#mine').hidden = !ok || !['home', 'mine'].includes(view);
+  $('#request').hidden = !ok || view !== 'request';
   $('#scan').hidden = !ok || view !== 'scan';
   document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.go === view));
   if (!ok) return;
   showReporter();
   scrollTo(0, 0);
+  if (view !== 'request') requestKind = '';
   if (view === 'report') busy(null, openForm);
   else if (view === 'scan') busy(null, loadScan);
-  else busy(null, loadMine);
+  else if (view === 'request') busy(null, openRequests);
+  else busy(null, showRepairs);
+  loadRights();
 }
 
 function showReporter() {
@@ -64,8 +67,8 @@ function fillMe() {
 async function loadMine() {
   $('#list').innerHTML = '<p class="mute">กำลังโหลด…</p>';
   const rows = await call('getMyRepairs', user.token).catch((e) => { $('#list').innerHTML = ''; throw e; });
-  $('#list').innerHTML = rows.map((r) => `<div class="item"><div class="row"><b>${esc(r.no)}</b>${repairTag(r.status)}</div>
-    <div>${esc(r.detail)}</div><div class="mute">${esc(r.place)} · แจ้ง ${esc(thaiDate(r.createdAt))}${r.waiting ? ' · รอ ' + esc(r.waiting) : ''}</div></div>`).join('') || '<p class="mute">ยังไม่มีรายการแจ้งซ่อม</p>';
+  if (allRepairs) return; // เปลี่ยนไปดูทุกงานระหว่างรอ
+  $('#list').innerHTML = rows.map((r) => repairItem(r)).join('') || '<p class="mute">ยังไม่มีรายการแจ้งซ่อม</p>';
 }
 
 const assetStatus = (s) => `<span class="tag${s === 'ปกติ' ? '' : ' bad'}">${esc(s)}</span>`;
@@ -189,7 +192,7 @@ document.addEventListener('click', (e) => {
   const r = e.target.closest('[data-report]');
   if (r) { wanted = JSON.parse(r.dataset.report); form.reset(); return show('report'); }
   const b = e.target.closest('[data-go]');
-  if (b) { editing = false; show(b.dataset.go); }
+  if (b) { editing = false; requestKind = ''; allRepairs = null; show(b.dataset.go); }
 });
 function showCodeText() {
   $('#openMail').href = 'https://mail.google.com/mail/?authuser=' + encodeURIComponent(pending.user.email);
@@ -246,7 +249,7 @@ $('#code').onsubmit = (e) => {
 $('#resend').onclick = (e) => busy(e.target, async () => { await sendCode(pending.user); message('ส่งรหัสใหม่แล้ว'); });
 $('#wrong').onclick = () => { const back = pending.user; setPending(null); message(''); $('#code').hidden = true; $('#user').hidden = false; fillForm($('#user'), back); };
 $('#editMe').onclick = () => { editing = true; fillMe(); $('#user').hidden = false; form.hidden = true; scrollTo(0, 0); };
-$('#change').onclick = () => { editing = false; setPending(null); user = null; store.set(KEY, null); $('#user').reset(); form.reset(); $('#rows').innerHTML = ''; addRow(); $('#list').innerHTML = ''; show('home'); };
+$('#change').onclick = () => { editing = false; setPending(null); user = null; store.set(KEY, null); $('#user').reset(); form.reset(); $('#rows').innerHTML = ''; addRow(); $('#list').innerHTML = ''; $('#request').innerHTML = ''; allRepairs = null; rightsOf = ''; setRights(null); show('home'); };
 addEventListener('hashchange', () => { if (scanned()) show('scan'); });
 addRow();
 show(scanned() ? 'scan' : 'home');

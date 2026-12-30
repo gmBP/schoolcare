@@ -1,14 +1,15 @@
 // ระบบหลังบ้าน School Care: หน้าเว็บอยู่บน GitHub Pages (docs/) และเรียกเข้ามาทาง doPost
 //
 // ลิงก์นี้เปิดสาธารณะ ใครก็เรียกได้ ทุกคำสั่งจึงต้องตรวจสิทธิ์เอง
-// ผู้แจ้งทั่วไปใช้ได้เฉพาะคำสั่งแจ้งซ่อม คำสั่งของเจ้าหน้าที่ต้องมี token
+// ผู้แจ้งทั่วไปใช้ได้เฉพาะคำสั่งแจ้งซ่อม และยื่นเรื่องเมื่อได้รับสิทธิ์ คำสั่งของเจ้าหน้าที่ต้องมี token
 
 // เป็นฟังก์ชันเพราะ Apps Script โหลดไฟล์ทีละไฟล์ ค่าที่อ้างถึงไฟล์อื่นจึงต้องอ่านตอนใช้งาน
 function actions_() {
   return {
     // ผู้แจ้งทั่วไป
     getPlaces: getPlaces_, getRoomAssets: getRoomAssets_, scanAsset: scanAsset_, scanRoom: scanRoom_,
-    userRequestCode: userRequestCode_, userVerifyCode: userVerifyCode_, submitRepair: submitRepair_, getMyRepairs: getMyRepairs_,
+    userRequestCode: userRequestCode_, userVerifyCode: userVerifyCode_, submitRepair: submitRepair_, getMyRepairs: getMyRepairs_, getAllRepairs: getAllRepairs_,
+    getRequests: getRequests_, submitRequest: submitRequest_, cancelRequest: cancelRequest_,
     // เจ้าหน้าที่
     getRepair: getRepair_, getRepairPhoto: getRepairPhoto_, planRepair: planRepair_, saveFinding: saveFinding_, removeTech: removeTech_,
     saveCredit: saveCredit_, markCreditPrinted: markCreditPrinted_, signCredit: signCredit_, undoCredit: undoCredit_, advanceCredit: advanceCredit_, priceCredit: priceCredit_, cancelCredit: cancelCredit_, markPrinted: markPrinted_,
@@ -16,6 +17,7 @@ function actions_() {
     staffSignIn: staffSignIn_, staffRequestCode: staffRequestCode_, staffVerifyCode: staffVerifyCode_,
     staffChangePassword: staffChangePassword_, staffSetPassword: staffSetPassword_,
     staffLoad: staffLoad_, saveStaff: saveStaff_, removeStaff: removeStaff_, saveDuty: saveDuty_, removeDuty: removeDuty_,
+    saveGrant: saveGrant_, removeGrant: removeGrant_, returnRequest: returnRequest_,
     saveBuilding: saveBuilding_, saveRoom: saveRoom_,
     findAssets: findAssets_, getAsset: getAsset_, receiveAssets: receiveAssets_, saveAsset: saveAsset_, moveAsset: moveAsset_,
     // เอกสาร ลงนามออนไลน์ แฟ้ม และการแจ้งเตือน
