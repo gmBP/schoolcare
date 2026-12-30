@@ -1,4 +1,4 @@
-// แก้ข้อมูลเครื่องปรับอากาศที่นำเข้าแล้วให้ตรงกับ AC Care ตามแท็บ "แก้แอร์" ในไฟล์เดียวกับ OLD_SHEET_ID
+// แก้ข้อมูลเครื่องปรับอากาศที่นำเข้าแล้วให้ตรงกับ AC Care และจัดห้องที่ยืนยันแล้ว (เปลี่ยนชื่อ ย้ายครุภัณฑ์ ลบห้องที่ไม่มีจริง) ตามแท็บ "แก้แอร์" ในไฟล์เดียวกับ OLD_SHEET_ID
 // รัน checkAC เพื่อดูยอดก่อน (ไม่เขียนอะไร) แล้วรัน fixAC รันซ้ำได้ แถวที่แก้แล้วจะถูกข้าม
 // จับคู่ด้วยเลขครุภัณฑ์ก่อน ถ้าเครื่องยังไม่มีเลขใช้รหัสเครื่องของ AC Care
 
@@ -24,9 +24,13 @@ function fixAC() {
       i += n;
     }
     delete rows_.assets;
+    appendAll_('buildings', p.buildings);
+    p.roomUpdates.forEach((x) => update_('rooms', x));
     appendAll_('rooms', p.rooms);
     appendAll_('assets', p.adds);
-    appendAll_('history', p.logs.map((l) => ({ at: at, ref: l.ref, who: who, action: 'แก้ข้อมูลแอร์ตาม AC Care', detail: l.detail })));
+    appendAll_('history', p.logs.map((l) => ({ at: at, ref: l.ref, who: who, action: l.action || 'แก้ข้อมูลแอร์ตาม AC Care', detail: l.detail })));
+    // ลบจากแถวล่างขึ้นบน เลขแถวที่เหลือจึงไม่เลื่อน
+    p.roomDrops.sort((a, b) => b.row - a.row).forEach((x) => deleteRow_('rooms', x.row));
     console.log('แก้เสร็จแล้ว\n' + JSON.stringify(p.summary, null, 2));
   });
 }
@@ -44,22 +48,44 @@ function planAC_() {
     if (a.machineNo && a.typeCode === AC_TYPE) byMachine[a.machineNo] = a;
   });
   const newRooms = [];
+  const newBuildings = [];
+  const roomUpdates = [];
+  const roomDrops = [];
+  const dropRows = [];
   const updates = [];
   const adds = [];
   const logs = [];
-  const summary = { assetsBefore: assets.length, renumber: 0, moved: 0, detailOnly: 0, retired: 0, added: 0, roomsAdded: 0, alreadyDone: 0, assetsAfter: 0, problems: [] };
+  const summary = { assetsBefore: assets.length, renumber: 0, moved: 0, detailOnly: 0, retired: 0, added: 0, roomsAdded: 0, buildingsAdded: 0, roomsRenamed: 0, roomsRemoved: 0, assetsMoved: 0, alreadyDone: 0, assetsAfter: 0, roomsKept: [], problems: [] };
   const problem = (text) => summary.problems.push(text);
   oldRows_(SpreadsheetApp.openById(id), AC_TAB).filter((r) => r['ทำอะไร']).forEach((r) => {
     const from = r['เลขในระบบ'];
     const to = r['เลขที่ถูกต้อง'];
     const machine = r['รหัสเครื่อง'];
-    const b = buildings.find((x) => x.name === r['อาคาร']);
+    let b = buildings.find((x) => x.name === r['อาคาร']);
+    if (!b && r['อาคาร'] && r['ทำอะไร'] === 'เพิ่มห้อง') {
+      b = { id: nextBuildingId_(buildings), name: r['อาคาร'], structure: '{}', systems: '{}' };
+      buildings.push(b);
+      newBuildings.push(b);
+      summary.buildingsAdded += 1;
+    }
     if (!b) { problem('ไม่พบอาคาร ' + r['อาคาร'] + ' ของ ' + (to || machine)); return; }
     if (r['ทำอะไร'] === 'เพิ่มห้อง') {
       if (rooms.concat(newRooms).some((x) => x.buildingId === b.id && x.number === r['ห้อง'])) { summary.alreadyDone += 1; return; }
       const info = r['เหตุผล'].split('|');
       newRooms.push({ id: Utilities.getUuid().slice(0, 8), buildingId: b.id, floor: info[1] || '', number: r['ห้อง'], name: info[0], unit: r['หน่วยงาน'], kind: info[2] || '' });
       summary.roomsAdded += 1;
+      return;
+    }
+    if (r['ทำอะไร'] === 'ลบห้อง') { dropRows.push({ b: b, number: r['ห้อง'] }); return; }
+    if (r['ทำอะไร'] === 'ชื่อห้อง') {
+      const x = rooms.find((y) => y.buildingId === b.id && y.number === r['ห้อง']);
+      if (!x) { problem('ไม่พบห้อง ' + r['ห้อง']); return; }
+      const [name, , kind] = r['เหตุผล'].split('|');
+      const y = Object.assign({}, x, { name: name, unit: r['หน่วยงาน'], kind: kind || x.kind });
+      if (x.name === y.name && x.unit === y.unit && x.kind === y.kind) { summary.alreadyDone += 1; return; }
+      roomUpdates.push(y);
+      logs.push({ ref: x.id, action: 'แก้ชื่อห้อง', detail: x.number + ' ' + x.name + ' → ' + name });
+      summary.roomsRenamed += 1;
       return;
     }
     if (!rooms.concat(newRooms).some((x) => x.buildingId === b.id && x.number === r['ห้อง'])) { problem('ไม่พบห้อง ' + r['ห้อง'] + ' ของ ' + (to || machine)); return; }
@@ -75,6 +101,17 @@ function planAC_() {
       summary.added += 1;
       return;
     }
+    if (r['ทำอะไร'] === 'ย้าย') {
+      const m = byCode[from];
+      if (!m) { problem('ไม่พบ ' + from); return; }
+      if (m.buildingId !== b.id || m.room !== r['ห้องเดิม']) { summary.alreadyDone += 1; return; }
+      const to2 = Object.assign({}, m, { room: r['ห้อง'] });
+      byCode[from] = to2;
+      updates.push(to2);
+      logs.push({ ref: m.id, action: 'ย้ายห้อง', detail: m.room + ' → ' + to2.room + ' · ' + r['เหตุผล'] });
+      summary.assetsMoved += 1;
+      return;
+    }
     const a = byCode[from] || byCode[to] || byMachine[machine];
     if (!a) { problem('ไม่พบ ' + (from || machine)); return; }
     if (a.typeCode !== AC_TYPE) { problem(from + ' ไม่ใช่เครื่องปรับอากาศ'); return; }
@@ -87,6 +124,8 @@ function planAC_() {
       summary.retired += 1;
       logs.push({ ref: a.id, detail: a.status + ' → ' + next.status + ' · ' + r['เหตุผล'] });
     } else if (r['ทำอะไร'] === 'แก้') {
+      // เคยแก้แถวนี้แล้ว ไม่ทับเลขหรือห้องที่เจ้าหน้าที่แก้ภายหลัง
+      if (a.machineNo === machine && (a.code !== from || from === to)) { summary.alreadyDone += 1; return; }
       Object.assign(next, { code: to, fy: r['ปีงบ'], seq: r['ลำดับ'], buildingId: b.id, room: r['ห้อง'] });
       // เติมเฉพาะช่องที่ยังว่าง ไม่ทับสิ่งที่เจ้าหน้าที่กรอกเอง
       [['brand', 'ยี่ห้อ'], ['spec', 'ขนาด'], ['machineNo', 'รหัสเครื่อง'], ['price', 'ราคา']].forEach((f) => { if (!next[f[0]]) next[f[0]] = r[f[1]]; });
@@ -103,6 +142,20 @@ function planAC_() {
     if (next.machineNo) byMachine[next.machineNo] = next;
     updates.push(next);
   });
+  // ลบเฉพาะห้องที่ไม่มีครุภัณฑ์หรือรายการอื่นอ้างถึงแล้ว ถ้ายังมีจะคงไว้และแจ้งในสรุป
+  const last = {};
+  updates.forEach((u) => { last[u.id] = u; });
+  dropRows.forEach((d) => {
+    const x = rooms.find((y) => y.buildingId === d.b.id && y.number === d.number);
+    if (!x) { summary.alreadyDone += 1; return; }
+    const uses = (o) => o.buildingId === d.b.id && o.room === d.number;
+    const left = assets.map((a) => last[a.id] || a).concat(adds).filter(uses).length;
+    const other = ['repairs', 'duties', 'checks', 'surveys', 'requests'].filter((key) => read_(key).some(uses));
+    if (left || other.length) { summary.roomsKept.push(d.number + ': ครุภัณฑ์ ' + left + (other.length ? ' อ้างถึงใน ' + other.map((key) => TABLES[key][0]).join(', ') : '')); return; }
+    roomDrops.push(x);
+    logs.push({ ref: x.id, action: 'ลบห้อง', detail: x.number + ' ' + x.name });
+    summary.roomsRemoved += 1;
+  });
   summary.assetsAfter = assets.length + adds.length;
-  return { summary: summary, updates: updates, adds: adds, rooms: newRooms, logs: logs };
+  return { summary: summary, updates: updates, adds: adds, rooms: newRooms, buildings: newBuildings, roomUpdates: roomUpdates, roomDrops: roomDrops, logs: logs };
 }
