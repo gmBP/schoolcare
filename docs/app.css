@@ -266,8 +266,8 @@ ul.plain{list-style:none;margin:0 0 8px;padding:0}
 .pick{display:flex;gap:10px;align-items:flex-start;padding:8px 0}.pick input{width:auto;margin-top:4px}
 /* ---------- หน้าใหม่: บำรุงรักษา ปรับปรุง เอกสาร รายงาน ---------- */
 @media(min-width:941px){nav .more{display:none}}
-@media(min-width:941px) and (max-width:1560px){nav{gap:0}nav svg{display:none}nav button{padding:8px 9px;font-size:15px}.who-text{max-width:130px}}
-@media(min-width:941px) and (max-width:1180px){nav button{padding:8px 6px;font-size:14px}.who-text{display:none}}
+@media(min-width:941px) and (max-width:1560px){nav:has(.more){gap:0}nav:has(.more) svg{display:none}nav:has(.more) button{padding:8px 9px;font-size:15px}.who-text{max-width:130px}}
+@media(min-width:941px) and (max-width:1180px){nav:has(.more) button{padding:8px 6px;font-size:14px}.who-text{display:none}}
 @media(max-width:940px){
   nav:not(.open) .extra{display:none}
   nav.open{flex-wrap:wrap}nav.open button,nav.open button.on{flex:0 0 calc(25% - 2px)}
