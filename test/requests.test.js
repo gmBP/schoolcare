@@ -150,3 +150,18 @@ test('อค.04 ทุกคนที่ยืนยันอีเมลแล�
   assert.equal(app.run('getAllRepairs', user('m'), '2569').total, 0);
   assert.throws(() => app.run('getAllRepairs', ''), /ยืนยันอีเมล/);
 });
+
+test('ค้นครุภัณฑ์ด้วยเลขห้อง ชื่อห้อง และรหัสเครื่อง แม้เลขครุภัณฑ์ลงท้ายด้วยห้องเดิม', () => {
+  const { app, token, b, items } = ready();
+  app.run('saveRoom', token, { buildingId: b, number: '524', name: 'ห้องดนตรี' });
+  app.run('moveAsset', token, { id: items[1].id, buildingId: b, room: '524', reason: 'ทดสอบ' });
+  const sheet = app.sheet('ครุภัณฑ์').rows;
+  sheet.find((r) => r[0] === items[2].id)[19] = 'AC-0099';
+  const find = (q, extra) => app.run('findAssets', token, { q, ...extra }).items.map((a) => a.id);
+  assert.deepEqual(find('524'), [items[1].id]);
+  assert.deepEqual(find('ห้องดนตรี'), [items[1].id]);
+  assert.deepEqual(find('ac-0099'), [items[2].id]);
+  assert.deepEqual(find('111').length, 3); // ตัวที่ย้ายแล้วยังพบจากเลขเดิม
+  assert.equal(find('111')[2], items[1].id); // แต่ของที่อยู่ในห้อง 111 จริงขึ้นก่อน
+  assert.deepEqual(find('', { buildingId: b, room: '524' }), [items[1].id]);
+});

@@ -290,9 +290,8 @@ const VIEWS = {
     $('#view').innerHTML = `
       <div class="card"><div class="row"><h1>ทะเบียนครุภัณฑ์</h1><div>${canSurvey() ? act('go', 'ตรวจประจำปี', { to: 'survey' }) + ' ' : ''}${canMove() ? act('go', 'เคลื่อนย้าย', { to: 'move' }) + ' ' : ''}${canDocs() ? act('go', 'จำหน่าย', { to: 'dispose' }) + ' ' : ''}${db.me.editAssets ? '<button class="primary" data-go="receive">รับครุภัณฑ์</button>' : ''}</div></div>
         <form id="search" data-search><div class="fields">
-          ${input('q', 'ค้นด้วยเลขหรือชื่อ', filter.q, 'type="search"')}${select('buildingId', 'อาคาร', buildingList(), filter.buildingId, 'ทุกอาคาร')}
-          ${select('status', 'สภาพ', db.lists.statuses, filter.status, 'ทุกสภาพ')}</div><button class="primary">ค้นหา</button>
-          ${filter.room ? ` <span class="mute">เฉพาะห้อง ${esc(filter.room)}</span>` : ''}</form></div>
+          ${input('q', 'ค้นด้วยเลข ชื่อ หรือห้อง', filter.q, 'type="search"')}${select('buildingId', 'อาคาร', buildingList(), filter.buildingId, 'ทุกอาคาร', 'data-rooms="ทุกห้อง"')}${select('room', 'ห้อง', roomList(filter.buildingId), filter.room, filter.buildingId ? 'ทุกห้อง' : 'เลือกอาคารก่อน')}
+          ${select('status', 'สภาพ', db.lists.statuses, filter.status, 'ทุกสภาพ')}</div><button class="primary">ค้นหา</button></form></div>
       <div class="card" id="results"><p class="mute">กำลังโหลด…</p></div>`;
     busy(null, async () => {
       const res = await call_('findAssets', filter);
@@ -422,7 +421,7 @@ document.addEventListener('change', (e) => {
     const box = e.target.form.elements[e.target.name + 'New'];
     box.parentNode.hidden = box.disabled = e.target.value !== NEW;
   }
-  if (e.target.matches('[data-rooms]')) e.target.form.elements.room.innerHTML = options(roomList(e.target.value), '', 'เลือก');
+  if (e.target.matches('[data-rooms]')) e.target.form.elements.room.innerHTML = options(roomList(e.target.value), '', e.target.dataset.rooms && !e.target.value ? 'เลือกอาคารก่อน' : e.target.dataset.rooms || 'เลือก');
 });
 
 document.addEventListener('submit', (e) => {
@@ -434,7 +433,7 @@ document.addEventListener('submit', (e) => {
   if (form.dataset.form) return FORMS[form.dataset.form](form, f, e.submitter);
   if (creditSubmit(form, f, e.submitter)) return;
   if (repairSubmit(form, f, e.submitter)) return;
-  if ('search' in form.dataset) { filter = { ...f, room: f.buildingId === filter.buildingId ? filter.room : '', page: 1 }; return go({ name: 'assets' }); }
+  if ('search' in form.dataset) { filter = { ...f, page: 1 }; return go({ name: 'assets' }); }
   if ('password' in form.dataset) {
     if (weak(f)) return message(weak(f), true);
     return busy(e.submitter, async () => {

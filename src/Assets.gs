@@ -39,9 +39,12 @@ function findAssets_(token, input) {
   const can = scope_(requireStaff_(token));
   const f = input || {};
   const q = String(f.q || '').trim().toLowerCase();
+  const names = q ? read_('rooms').reduce((o, r) => { o[r.buildingId + '/' + r.number] = r.name; return o; }, {}) : {};
   const list = read_('assets').filter((a) => can(a.buildingId, a.room) && (!f.buildingId || a.buildingId === f.buildingId) && (!f.room || a.room === f.room)
     && (!f.typeCode || a.typeCode === f.typeCode) && (!f.status || a.status === f.status)
-    && (!q || (a.code + ' ' + a.oldCode + ' ' + a.name).toLowerCase().indexOf(q) >= 0));
+    && (!q || [a.code, a.oldCode, a.name, a.machineNo, a.room, names[a.buildingId + '/' + a.room]].join(' ').toLowerCase().indexOf(q) >= 0));
+  // เลขครุภัณฑ์อาจลงท้ายด้วยห้องเดิม ค้นด้วยเลขห้องจึงให้ของที่อยู่ในห้องนั้นจริงขึ้นก่อน
+  if (q) list.sort((a, b) => (b.room.toLowerCase() === q) - (a.room.toLowerCase() === q));
   const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   const page = Math.min(Math.max(Number(f.page) || 1, 1), pages);
   return { total: list.length, page: page, pages: pages, items: list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(clean_) };
